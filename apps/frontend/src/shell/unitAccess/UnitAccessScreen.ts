@@ -1,6 +1,7 @@
+import { AppNavigation } from '#routes';
 import { Predicate, Result, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Component, UiSchema, type View } from 'effect/ui';
+import { Command, Component, Router, UiSchema, type View } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 
 import { Id } from '@repo/backend/id';
@@ -10,7 +11,10 @@ import { EmptyState } from '#common/components/PageParts';
 import { SessionUser } from '#domain/Session';
 import { formatUnitAccessError } from '#domain/UnitAccess';
 import { MyAccess } from '#memberships/queries/MyAccess';
-import { UnitWorkspace } from '#shell/workspace/UnitWorkspace';
+import {
+  UnitWorkspace,
+  WorkspaceSection,
+} from '#shell/workspace/UnitWorkspace';
 import { PendingInvitationsFeature } from '#shell/workspace/WorkspaceFeatures';
 
 import { AccessHub, UnitChooser } from './AccessHub.ts';
@@ -26,7 +30,7 @@ export const UnitAccessMessage = UiSchema.TaggedEnum({
 type UnitAccessMessage = typeof UnitAccessMessage.Type;
 
 /**
- * `/app`: loads `MyAccess`, answers pending Invitaciones, auto-enters a lone
+ * `/app` and its section URLs: loads `MyAccess`, answers pending Invitaciones, auto-enters a lone
  * unit once, or renders the chooser / active `UnitWorkspace`.
  */
 export const UnitAccessScreenNoDeps = Html.component({
@@ -35,6 +39,7 @@ export const UnitAccessScreenNoDeps = Html.component({
     organizationId: Schema.NullOr(Schema.String),
     user: SessionUser,
     mobile: Schema.Boolean,
+    section: WorkspaceSection,
   }),
   model: Schema.Struct({
     enteringUnitId: Schema.NullOr(ResidentialUnitId),
@@ -58,6 +63,12 @@ export const UnitAccessScreenNoDeps = Html.component({
         ? Result.getOrNull($.queries.access.value)
         : null;
       if (Predicate.isNull(access)) return $.model;
+
+      // No unit, so no workspace can show a section past Inicio.
+      const isSectionUnavailable =
+        access.units.length === 0 && $.props.section !== 'home';
+      if (isSectionUnavailable)
+        return $.run(AppNavigation.AppHome.replace().pipe(Command.asNoop));
 
       const [onlyUnit] = access.units;
       const unitId = onlyUnit?.residentialUnit._id;
@@ -90,7 +101,7 @@ export const UnitAccessScreenNoDeps = Html.component({
   },
   view: (h, model) => {
     const { access } = h.queries;
-    const { organizationId, user, mobile } = h.props;
+    const { organizationId, user, mobile, section } = h.props;
     const hub = <
       C extends View.Children<UnitAccessMessage>,
       D extends View.Children<UnitAccessMessage> = [],
@@ -146,6 +157,7 @@ export const UnitAccessScreenNoDeps = Html.component({
           unitId: activeUnit.residentialUnit._id,
           mobile,
           user,
+          section,
         },
       });
 
@@ -196,5 +208,5 @@ export const UnitAccessScreenNoDeps = Html.component({
 });
 
 export const UnitAccessScreen = UnitAccessScreenNoDeps.pipe(
-  Component.provide([MyAccess.layer, EnterUnit.layer])
+  Component.provide([MyAccess.layer, EnterUnit.layer, Router.Replace.layer])
 );

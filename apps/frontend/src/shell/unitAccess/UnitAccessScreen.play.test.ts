@@ -144,7 +144,12 @@ const enter = HtmlLocator.role('button', { name: 'Entrar' });
 const membershipsTab = HtmlLocator.role('tab', { name: 'Membresías' });
 
 const mount = (organizationId: string | null) =>
-  HtmlPlay.make(ScreenUnderTest, { organizationId, user, mobile: false });
+  HtmlPlay.make(ScreenUnderTest, {
+    organizationId,
+    user,
+    mobile: false,
+    section: 'home',
+  });
 
 layer(testLayer, { buildPerTest: true })('UnitAccessScreen', (it) => {
   it.effect('waits while the account is not yet synced', () =>
@@ -373,33 +378,6 @@ layer(testLayer, { buildPerTest: true })('UnitAccessScreen', (it) => {
       })
   );
 
-  it.effect('presents only the chosen section', () =>
-    Effect.gen(function* () {
-      yield* TestClock.setTime(NOW);
-      const convex = yield* FakeConvex;
-      yield* convex.push(
-        'memberships:myAccess',
-        Result.succeed(access({ units: [unit('Altos', ['administrator'])] }))
-      );
-      yield* convex.push('memberships:list', Result.succeed([]));
-      yield* convex.push('apartments:list', Result.succeed([]));
-      const play = yield* mount('org_Altos');
-      const panel = HtmlLocator.role('tabpanel');
-      const heading = (name: string) =>
-        HtmlLocator.role('heading', { level: 1, name });
-
-      const overview = Locator.text('Panel del Administrador');
-
-      yield* play.expect(panel).toHaveCount(1);
-      yield* play.expect(overview).toExist();
-
-      // jsdom never ends the leaving panel's exit; a browser ends it on the
-      // next frame, and `data-ending-style:hidden` hides it until then.
-      yield* play.click(membershipsTab);
-      yield* play.expect(heading('Membresías')).toExist();
-    })
-  );
-
   it.effect(
     'keeps expired Invitaciones and deactivated Apartamentos out of Inicio',
     () =>
@@ -430,14 +408,6 @@ layer(testLayer, { buildPerTest: true })('UnitAccessScreen', (it) => {
         yield* play.expect(Locator.text('Rosa')).toBeAbsent();
         yield* play.expect(Locator.text('Apto 103')).toExist();
         yield* play.expect(Locator.text('Apto 102')).toBeAbsent();
-
-        yield* play.click(HtmlLocator.role('button', { name: 'Ver todas' }));
-        yield* play
-          .expect(membershipsTab)
-          .toHaveAttribute('aria-selected', 'true');
-        // The Membresías section keeps the expired Invitación in its history.
-        yield* play.expect(Locator.text('Rosa')).toExist();
-        yield* play.expect(Locator.text('Caducada')).toExist();
       })
   );
 });
