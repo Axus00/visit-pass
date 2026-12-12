@@ -203,6 +203,7 @@ export default GroupSpec.make()
             email: Schema.String,
             externalOrganizationId: Schema.String,
             externalInvitationId: Schema.NullOr(Schema.String),
+            invitationExpiresAt: Schema.Finite,
           })
         ),
       error: () => Schema.Never,

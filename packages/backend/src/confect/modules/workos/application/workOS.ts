@@ -29,6 +29,8 @@ export type ExternalInvitation = {
   id: string;
   state: 'pending' | 'accepted' | 'expired' | 'revoked';
   acceptInvitationUrl: string;
+  /** Epoch milliseconds. */
+  expiresAt: number;
 };
 
 export class WorkOSService extends Context.Service<

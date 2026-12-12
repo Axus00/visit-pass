@@ -646,6 +646,7 @@ const getInvitationDeliveryTargetImpl = FunctionImpl.make(
         email: membership.email,
         externalOrganizationId: residentialUnit.externalOrganizationId,
         externalInvitationId: membership.externalInvitationId ?? null,
+        invitationExpiresAt: membership.invitationExpiresAt,
       };
     })
 );
@@ -674,9 +675,18 @@ const prepareExternalInvitationImpl = FunctionImpl.make(
               externalInvitationId: target.externalInvitationId,
             });
 
-        const isReusable =
+        const isPending =
           Predicate.isNotNull(existing) && existing.state === 'pending';
+
+        // A renewed Invitación outlives the old link, so the link is replaced.
+        const isReusable =
+          isPending && existing.expiresAt >= target.invitationExpiresAt;
         if (isReusable) return existing;
+
+        if (isPending)
+          yield* workos.invitations.revoke({
+            externalInvitationId: existing.id,
+          });
 
         return yield* workos.invitations.send({
           email: target.email,

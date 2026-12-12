@@ -24,6 +24,7 @@ const toExternalInvitation = (
   id: invitation.id,
   state: invitation.state,
   acceptInvitationUrl: invitation.acceptInvitationUrl,
+  expiresAt: Date.parse(invitation.expiresAt),
 });
 
 /** One slug travels as `roleSlug`, which every environment accepts. */
