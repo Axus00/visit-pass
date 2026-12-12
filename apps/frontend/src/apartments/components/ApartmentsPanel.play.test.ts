@@ -11,10 +11,10 @@ import * as ApartmentsShared from '@repo/backend/shared/apartments';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
 import type * as ResidentialUnitsShared from '@repo/backend/shared/residentialUnits';
 
+import { ApartmentList } from '#apartments/queries/ApartmentList';
 import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
 import { MembershipList } from '#memberships/queries/MembershipList';
 
-import { ApartmentList } from '../queries/ApartmentList.ts';
 import { SaveApartment } from './ApartmentFormDialog.ts';
 import { ApartmentsPanelNoDeps, RemoveApartment } from './ApartmentsPanel.ts';
 

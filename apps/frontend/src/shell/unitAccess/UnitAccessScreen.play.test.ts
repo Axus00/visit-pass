@@ -3,6 +3,7 @@ import { assert, layer } from '@effect/vitest';
 import * as Context from 'effect/Context';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
+import * as Predicate from 'effect/Predicate';
 import * as Result from 'effect/Result';
 import * as Stream from 'effect/Stream';
 import { TestClock } from 'effect/testing';
@@ -17,8 +18,8 @@ import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
 import { initialSessionState } from '#domain/Session';
 import { MembershipsFeaturesLive } from '#memberships/index';
 import { Session } from '#session/services/Session';
+import { Theme } from '#shell/theme/Theme';
 
-import { Theme } from '../theme/Theme.ts';
 import { UnitAccessScreen } from './UnitAccessScreen.ts';
 
 const NOW = Date.UTC(2026, 0, 15);
@@ -83,7 +84,7 @@ const apartment = (id: string, number: string, deactivatedAt?: number) => ({
   residentialUnitId: 'unit_Altos',
   grouping: null,
   number,
-  ...(deactivatedAt === undefined ? {} : { deactivatedAt }),
+  ...(Predicate.isUndefined(deactivatedAt) ? {} : { deactivatedAt }),
 });
 
 /** Records each switch with how many Convex calls preceded it. */
@@ -143,7 +144,7 @@ const enter = HtmlLocator.role('button', { name: 'Entrar' });
 const membershipsTab = HtmlLocator.role('tab', { name: 'Membresías' });
 
 const mount = (organizationId: string | null) =>
-  HtmlPlay.make(ScreenUnderTest, { organizationId, user });
+  HtmlPlay.make(ScreenUnderTest, { organizationId, user, mobile: false });
 
 layer(testLayer, { buildPerTest: true })('UnitAccessScreen', (it) => {
   it.effect('waits while the account is not yet synced', () =>

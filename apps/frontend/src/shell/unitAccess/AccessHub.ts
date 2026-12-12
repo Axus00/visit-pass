@@ -14,9 +14,8 @@ import {
   formatRole,
   formatRoleWithApartment,
 } from '#domain/UnitAccess';
-
-import { BrandMark } from '../components/Brand.ts';
-import { UserAvatarMenu } from '../components/UserMenu.ts';
+import { BrandMark } from '#shell/components/Brand';
+import { UserAvatarMenu } from '#shell/components/UserMenu';
 
 /**
  * The frame of every `/app` screen that is not the Administrador workspace:

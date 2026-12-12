@@ -8,6 +8,7 @@ import * as Context from 'effect/Context';
 import * as Deferred from 'effect/Deferred';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
+import * as Predicate from 'effect/Predicate';
 import * as Result from 'effect/Result';
 import * as Stream from 'effect/Stream';
 import * as SubscriptionRef from 'effect/SubscriptionRef';
@@ -63,7 +64,7 @@ export const fakeConvexLayer = Layer.effectContext(
     const queryRef = (name: string) =>
       Effect.gen(function* () {
         const existing = queries.get(name);
-        if (existing !== undefined) return existing;
+        if (Predicate.isNotUndefined(existing)) return existing;
         const created = yield* SubscriptionRef.make<Result.Result<
           unknown,
           unknown
@@ -77,7 +78,7 @@ export const fakeConvexLayer = Layer.effectContext(
         const name = Ref.getConvexFunctionName(ref);
         calls.push({ name, args });
         const held = holds.get(name);
-        if (held !== undefined) yield* Deferred.await(held);
+        if (Predicate.isNotUndefined(held)) yield* Deferred.await(held);
         return yield* answers.get(name) ?? Effect.succeed(null);
       });
 
@@ -90,7 +91,7 @@ export const fakeConvexLayer = Layer.effectContext(
         Stream.unwrap(
           Effect.map(queryRef(Ref.getConvexFunctionName(ref)), (state) =>
             SubscriptionRef.changes(state).pipe(
-              Stream.filter((value) => value !== null)
+              Stream.filter((value) => Predicate.isNotNull(value))
             )
           )
         ),
@@ -126,7 +127,7 @@ export const fakeConvexLayer = Layer.effectContext(
         Effect.suspend(() => {
           const held = holds.get(name);
           holds.delete(name);
-          return held === undefined
+          return Predicate.isUndefined(held)
             ? Effect.void
             : Deferred.succeed(held, undefined).pipe(Effect.asVoid);
         }),

@@ -13,11 +13,16 @@ The screenshots and flows run the real app, every view, style and hook, in a tes
 - The React adapters that built the original app (`react/`) were removed with React at the cutover. They live at the sealed fixture commit, which the baseline rebuild below archives; scenarios, flows and worlds are the same for both renderers.
 - [scenarios.mjs](./scenarios.mjs) drives each scene through roles, accessible names and visible Spanish text and asserts its state; [flows.test.mjs](./flows.test.mjs) covers inputs, keyboard, confirmations, pending states, typed failures, URLs and boundary calls.
 
-From the repo root, build and serve the app's fixture build on `127.0.0.1:4317` (set `VISIT_PASS_FIXTURE_PORT` to move it), then check the fixture types and run the flows:
+From the repo root, start the candidate preview on `127.0.0.1:4317`. Keep it running through the screenshot comparison.
 
 ```sh
 (cd apps/frontend && pnpm exec vite build --config ../../tools/effect-ui/effect/vite.config.mts --mode fixture)
-(cd apps/frontend && pnpm exec vite preview --config ../../tools/effect-ui/effect/vite.config.mts --mode fixture) &
+(cd apps/frontend && pnpm exec vite preview --config ../../tools/effect-ui/effect/vite.config.mts --mode fixture)
+```
+
+Once Vite reports the local URL, run the following in a second terminal from the repo root.
+
+```sh
 ORIGIN=http://127.0.0.1:4317
 pnpm exec tsc -p tools/effect-ui/tsconfig.json
 VISIT_PASS_FIXTURE_ORIGIN="$ORIGIN" node --test --test-concurrency=1 tools/effect-ui/flows.test.mjs
@@ -27,7 +32,7 @@ VISIT_PASS_FIXTURE_ORIGIN="$ORIGIN" node --test --test-concurrency=1 tools/effec
 
 Use Node 24.22.2, pnpm 12.5.1, the locked Playwright Chromium build and the same host fonts throughout. Install the browser with `pnpm exec playwright install chromium` if needed. The test-only service adapters must never become a production auth bypass. The driver exports `openScene(page, origin, scene)` and must exercise the rendered app with deterministic demo data, confirm the expected state and wait for any transitions. All cases come from [matrix.mjs](./matrix.mjs). Every case uses an isolated browser context with fixed time, locale, timezone and theme. Viewports are 1440 × 1000 and 390 × 844 CSS pixels.
 
-From the repo root with the original fixture server running at the loopback origin in `ORIGIN`, run these commands in order. Stop at the first failure.
+For a fresh checkout of the migrated branch, use **Rebuild the original baseline** below before running the candidate checks. Only the original React fixture checkout can create the initial seal. With its server at `ORIGIN`, the original commands were as follows.
 
 ```sh
 set -e
@@ -60,9 +65,10 @@ mkdir -p .cache/effect-ui
 SCRATCH=$(mktemp -d .cache/effect-ui/baseline-src.XXXXXX)
 git archive "$FIXTURE_COMMIT" | tar -x -C "$SCRATCH"
 git -C "$SCRATCH" init -q
-(cd "$SCRATCH" && pnpm install --frozen-lockfile --offline)
+(cd "$SCRATCH" && pnpm install --frozen-lockfile)
 (cd "$SCRATCH/apps/frontend" && pnpm exec vite build --config ../../tools/effect-ui/react/vite.config.mts --mode fixture)
 (cd "$SCRATCH/apps/frontend" && VISIT_PASS_FIXTURE_PORT=4318 pnpm exec vite preview --config ../../tools/effect-ui/react/vite.config.mts --mode fixture) &
+curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4318/ >/dev/null
 (cd "$SCRATCH" && node tools/effect-ui/capture.mjs before http://127.0.0.1:4318)
 (cd "$SCRATCH" && node tools/effect-ui/capture.mjs repeat http://127.0.0.1:4318 && node tools/effect-ui/pixels.mjs repeat)
 echo "407ec3be6813ea054e34715e5e410017fe2650b69d058cc17b3d6f1513721e66  $SCRATCH/.cache/effect-ui/baseline.json" | sha256sum -c -

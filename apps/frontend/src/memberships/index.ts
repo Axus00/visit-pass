@@ -7,18 +7,17 @@
  */
 import * as Layer from 'effect/Layer';
 
+import { InviteMembershipDialog } from '#memberships/components/InviteMembership';
+import { MembershipsPanel } from '#memberships/components/MembershipsPanel';
 import {
   InviteMembershipDialogFeature,
   MembershipsPanelFeature,
 } from '#shell/workspace/WorkspaceFeatures';
 
-import { InviteMembershipDialog } from './components/InviteMembership.ts';
-import { MembershipsPanel } from './components/MembershipsPanel.ts';
-
-export { InviteMembershipDialog } from './components/InviteMembership.ts';
-export { MembershipsPanel } from './components/MembershipsPanel.ts';
-export { PendingInvitations } from './components/PendingInvitations.ts';
-export { MembershipList } from './queries/MembershipList.ts';
+export { InviteMembershipDialog } from '#memberships/components/InviteMembership';
+export { MembershipsPanel } from '#memberships/components/MembershipsPanel';
+export { PendingInvitations } from '#memberships/components/PendingInvitations';
+export { MembershipList } from '#memberships/queries/MembershipList';
 
 /** The Membresías panel and the invite dialog, for the workspace's contracts. */
 export const MembershipsFeaturesLive = Layer.mergeAll(

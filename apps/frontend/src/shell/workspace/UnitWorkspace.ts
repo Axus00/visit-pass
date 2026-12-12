@@ -26,12 +26,15 @@ import {
   formatRoleWithApartment,
 } from '#domain/UnitAccess';
 import { PendingInvitations } from '#memberships/components/PendingInvitations';
+import { BrandMark } from '#shell/components/Brand';
+import { RouteErrorScreen } from '#shell/components/RouteErrorScreen';
+import {
+  UserAvatarMenu,
+  menuPositionerClass,
+} from '#shell/components/UserMenu';
+import { AccessHub } from '#shell/unitAccess/AccessHub';
+import { EnterUnit } from '#shell/unitAccess/EnterUnit';
 
-import { BrandMark } from '../components/Brand.ts';
-import { RouteErrorScreen } from '../components/RouteErrorScreen.ts';
-import { UserAvatarMenu, menuPositionerClass } from '../components/UserMenu.ts';
-import { AccessHub } from '../unitAccess/AccessHub.ts';
-import { EnterUnit } from '../unitAccess/EnterUnit.ts';
 import { AdminOverview } from './AdminOverview.ts';
 import {
   ApartmentsPanelFeature,
@@ -74,7 +77,6 @@ export class ScrollToTop extends Command.Service<ScrollToTop>()(
 
 export const UnitWorkspaceMessage = UiSchema.TaggedEnum({
   ChangedDesktop: { desktop: Schema.Boolean },
-  ChangedMobile: { mobile: Schema.Boolean },
   SelectedSection: { value: Schema.String },
   RequestedSwitcher: { open: Schema.Boolean },
   PickedUnit: { value: Schema.String },
@@ -103,11 +105,11 @@ export const UnitWorkspaceNoDeps = Html.component({
     access: MembershipsShared.MyAccess,
     unitId: ResidentialUnitId,
     user: SessionUser,
+    mobile: Schema.Boolean,
   }),
   model: Schema.Struct({
     section: WorkspaceSection,
     desktop: Schema.Boolean,
-    mobile: Schema.Boolean,
     switcherOpen: Schema.Boolean,
     enteringUnitId: Schema.NullOr(ResidentialUnitId),
     attempt: Schema.Finite,
@@ -117,14 +119,12 @@ export const UnitWorkspaceNoDeps = Html.component({
   init: () => ({
     section: 'home' as const,
     desktop: false,
-    mobile: false,
     switcherOpen: false,
     enteringUnitId: null,
     attempt: 0,
   }),
   update: {
     ChangedDesktop: ($, { desktop }) => $.evolve({ desktop }),
-    ChangedMobile: ($, { mobile }) => $.evolve({ mobile }),
     SelectedSection: ($, { value }) => {
       if (!isWorkspaceSection(value)) return $.model;
 
@@ -158,9 +158,6 @@ export const UnitWorkspaceNoDeps = Html.component({
   subscriptions: () => [
     HtmlSubscription.onMediaQuery('(min-width: 64rem)', (desktop) =>
       UnitWorkspaceMessage.ChangedDesktop({ desktop })
-    ),
-    HtmlSubscription.onMediaQuery('(max-width: 767px)', (mobile) =>
-      UnitWorkspaceMessage.ChangedMobile({ mobile })
     ),
   ],
   view: (h, model) => {
@@ -367,7 +364,7 @@ export const UnitWorkspaceNoDeps = Html.component({
                     ?.children(
                       AdminOverview(h, {
                         key: `home#${model.attempt}`,
-                        props: { name, groupingWord, mobile: model.mobile },
+                        props: { name, groupingWord, mobile: h.props.mobile },
                         onEmit: {
                           Navigated: ({ section }) =>
                             UnitWorkspaceMessage.SelectedSection({
@@ -390,7 +387,7 @@ export const UnitWorkspaceNoDeps = Html.component({
                         props: {
                           groupingWord,
                           ownMembershipIds,
-                          mobile: model.mobile,
+                          mobile: h.props.mobile,
                         },
                         fallback: sectionFailed,
                       })
@@ -405,7 +402,7 @@ export const UnitWorkspaceNoDeps = Html.component({
                     ?.children(
                       ApartmentsPanelFeature.render(h, {
                         key: `apartments#${model.attempt}`,
-                        props: { groupingWord, mobile: model.mobile },
+                        props: { groupingWord, mobile: h.props.mobile },
                         fallback: sectionFailed,
                       })
                     ) ?? null,

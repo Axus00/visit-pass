@@ -2,6 +2,7 @@
  * Stateless page pieces of the `/app` screens, ported from the React
  * `page.components.tsx` with the same classes, so they draw the same pixels.
  */
+import * as Predicate from 'effect/Predicate';
 import type { View } from 'effect/ui';
 import type { Html } from 'effect/ui/html';
 
@@ -27,7 +28,7 @@ export const PageHeader = <
       h.div
         .class('flex min-w-0 flex-col gap-1')
         .children(
-          options.eyebrow === undefined
+          Predicate.isUndefined(options.eyebrow)
             ? null
             : h.p
                 .class(
@@ -39,13 +40,13 @@ export const PageHeader = <
               'text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl'
             )
             .children(options.title),
-          options.description === undefined
+          Predicate.isUndefined(options.description)
             ? null
             : h.p
                 .class('text-sm text-muted-foreground')
                 .children(options.description)
         ),
-      options.actions === undefined
+      Predicate.isUndefined(options.actions)
         ? null
         : h.div
             .class('flex flex-wrap gap-2 sm:max-w-[50%] sm:justify-end')
@@ -128,7 +129,7 @@ export const EmptyState = <M, A extends View.Children<M> = []>(
         .class('flex flex-col gap-1')
         .children(
           h.p.class('font-medium').children(options.title),
-          options.description === undefined
+          Predicate.isUndefined(options.description)
             ? null
             : h.p
                 .class('max-w-sm text-sm text-muted-foreground')

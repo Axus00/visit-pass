@@ -12,14 +12,15 @@ import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing';
 import { Toaster } from 'effect/ui/kit';
 import { Locator, TestHost } from 'effect/ui/testing';
 
-import { SessionHost } from './App.ts';
 import {
   type SessionState,
   WorkOSState,
   initialSessionState,
-} from './domain/Session.ts';
+} from '#domain/Session';
+import { Session } from '#session/services/Session';
+
+import { SessionHost } from './App.ts';
 import { AppRoute } from './routes.ts';
-import { Session } from './session/services/Session.ts';
 
 /** Controls the fake session and counts the Convex subscriptions the app holds. */
 class Harness extends Context.Service<

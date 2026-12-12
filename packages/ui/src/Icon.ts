@@ -4,6 +4,7 @@
  * `aria-hidden="true"`. Path data comes from the `lucide` package at the
  * version `lucide-react` used, so the shapes match pixel for pixel.
  */
+import * as Predicate from 'effect/Predicate';
 import type { Html } from 'effect/ui/html';
 import {
   ArrowLeft,
@@ -156,7 +157,7 @@ export const Icon = <M>(h: Html.H<M>, icon: Icon, options: IconOptions = {}) =>
       class: ['lucide', `lucide-${icon.name}`, options.class ?? '']
         .filter((value) => value !== '')
         .join(' '),
-      ...(options.label === undefined
+      ...(Predicate.isUndefined(options.label)
         ? { 'aria-hidden': 'true' }
         : { role: 'img', 'aria-label': options.label }),
     })

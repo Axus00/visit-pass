@@ -31,6 +31,7 @@
 import { MiddlewareSpec, type Ref } from '@confect/core';
 import { WebSocketClient } from '@confect/js';
 import * as Effect from 'effect/Effect';
+import * as Predicate from 'effect/Predicate';
 import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
@@ -38,11 +39,11 @@ import * as Stream from 'effect/Stream';
 /** The ref's declared error codec: its own `error` and its middlewares', or `Never`. */
 const errorSchemaOf = (ref: Ref.AnyConfect): Schema.Codec<unknown, unknown> => {
   const schemas = [
-    ...(ref.error === undefined ? [] : [ref.error]),
+    ...(Predicate.isUndefined(ref.error) ? [] : [ref.error]),
     ...MiddlewareSpec.errorSchemas(ref.middlewareSpecs),
   ] as ReadonlyArray<Schema.Codec<unknown, unknown>>;
   const [first, ...rest] = schemas;
-  if (first === undefined) return Schema.Never;
+  if (Predicate.isUndefined(first)) return Schema.Never;
   if (rest.length === 0) return first;
   return Schema.Union(schemas);
 };

@@ -17,8 +17,8 @@ import {
 } from '#domain/UnitAccess';
 import { PendingInvitations } from '#memberships/components/PendingInvitations';
 import { MyAccess } from '#memberships/queries/MyAccess';
+import { UnitWorkspace } from '#shell/workspace/UnitWorkspace';
 
-import { UnitWorkspace } from '../workspace/UnitWorkspace.ts';
 import { AccessHub, UnitChooser } from './AccessHub.ts';
 import { EnterUnit } from './EnterUnit.ts';
 
@@ -29,6 +29,7 @@ const UnitAccessProps = Schema.Struct({
   /** The session's active Organization, from the WorkOS token. */
   organizationId: Schema.NullOr(Schema.String),
   user: SessionUser,
+  mobile: Schema.Boolean,
 });
 type UnitAccessProps = typeof UnitAccessProps.Type;
 
@@ -171,6 +172,7 @@ export const UnitAccess = Html.component({
       props: {
         access,
         unitId: activeUnit.residentialUnit._id,
+        mobile: h.props.mobile,
         user,
       },
     });
@@ -188,6 +190,7 @@ export const UnitAccessScreenNoDeps = Html.component({
   props: Schema.Struct({
     organizationId: Schema.NullOr(Schema.String),
     user: SessionUser,
+    mobile: Schema.Boolean,
   }),
   model: Schema.Null,
   message: Schema.Never,
@@ -245,7 +248,7 @@ export const UnitAccessScreenNoDeps = Html.component({
 
     return UnitAccess(h, {
       key: 'unit-access',
-      props: { access: value, organizationId, user },
+      props: { access: value, organizationId, user, mobile: h.props.mobile },
     });
   },
 });

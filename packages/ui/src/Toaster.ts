@@ -10,6 +10,7 @@
  * from a Command body. `type` is `success`, `error`, `info`, `warning`,
  * `loading` or absent.
  */
+import * as Predicate from 'effect/Predicate';
 import type { View } from 'effect/ui';
 import type { Html } from 'effect/ui/html';
 import { ToastProvider, ToasterRelay } from 'effect/ui/kit';
@@ -131,7 +132,7 @@ export const ToastRegion = <M, C extends View.Input<M, any>>(
                   '--initial-height': 'var(--toast-height, auto)',
                 })
                 .children(
-                  toastIcon(h, toast.type) === null
+                  Predicate.isNull(toastIcon(h, toast.type))
                     ? null
                     : h.div
                         .attr('data-icon', '')
@@ -142,7 +143,7 @@ export const ToastRegion = <M, C extends View.Input<M, any>>(
                       parts
                         .title({ element: h.div.attr('data-title', ''), toast })
                         .children(toast.title ?? ''),
-                      toast.description === undefined
+                      Predicate.isUndefined(toast.description)
                         ? null
                         : parts
                             .description({

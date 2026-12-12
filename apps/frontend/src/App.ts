@@ -16,9 +16,7 @@ import { Toaster } from 'effect/ui/kit';
 import { GlobalSpinner, ToastRegion } from '@repo/ui';
 
 import { ApartmentsFeaturesLive } from '#apartments/index';
-import { MembershipsFeaturesLive } from '#memberships/index';
-
-import { appName } from './domain/AppName.ts';
+import { appName } from '#domain/AppName';
 import {
   SessionState,
   initialSessionState,
@@ -27,23 +25,25 @@ import {
   sessionKey,
   sessionOrganizationId,
   sessionUser,
-} from './domain/Session.ts';
-import { env } from './env.ts';
-import { LandingPage } from './pages/LandingPage.ts';
-import { ProfilePage } from './pages/app/perfil/ProfilePage.ts';
-import { CallbackPage } from './pages/callback/CallbackPage.ts';
-import { SignInPage } from './pages/signin/SignInPage.ts';
-import { SignOutCallbackPage } from './pages/signout-callback/SignOutCallbackPage.ts';
-import { SignOutPage } from './pages/signout/SignOutPage.ts';
-import { SignUpPage } from './pages/signup/SignUpPage.ts';
-import { AppNavigation, AppRoute, isProtectedRoute } from './routes.ts';
-import { Session, liveAuthKit } from './session/services/Session.ts';
+} from '#domain/Session';
+import { MembershipsFeaturesLive } from '#memberships/index';
+import { LandingPage } from '#pages/LandingPage';
+import { ProfilePage } from '#pages/app/perfil/ProfilePage';
+import { CallbackPage } from '#pages/callback/CallbackPage';
+import { SignInPage } from '#pages/signin/SignInPage';
+import { SignOutCallbackPage } from '#pages/signout-callback/SignOutCallbackPage';
+import { SignOutPage } from '#pages/signout/SignOutPage';
+import { SignUpPage } from '#pages/signup/SignUpPage';
+import { Session, liveAuthKit } from '#session/services/Session';
 import {
   NotFoundScreen,
   RouteErrorScreen,
-} from './shell/components/RouteErrorScreen.ts';
-import { ResolvedTheme, Theme } from './shell/theme/Theme.ts';
-import { UnitAccessScreen } from './shell/unitAccess/UnitAccessScreen.ts';
+} from '#shell/components/RouteErrorScreen';
+import { ResolvedTheme, Theme } from '#shell/theme/Theme';
+import { UnitAccessScreen } from '#shell/unitAccess/UnitAccessScreen';
+
+import { env } from './env.ts';
+import { AppNavigation, AppRoute, isProtectedRoute } from './routes.ts';
 
 export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
@@ -181,10 +181,9 @@ export const AppNoDeps = Html.component({
               CallbackPage(h, {
                 key,
                 fallback,
-                props:
-                  callback.search.state === undefined
-                    ? {}
-                    : { state: callback.search.state },
+                props: Predicate.isUndefined(callback.search.state)
+                  ? {}
+                  : { state: callback.search.state },
               }),
             SignOut: () => SignOutPage(h, { key, fallback }),
             SignOutCallback: () => SignOutCallbackPage(h, { key, fallback }),
@@ -194,7 +193,7 @@ export const AppNoDeps = Html.component({
                 : UnitAccessScreen(h, {
                     key,
                     fallback,
-                    props: { organizationId, user },
+                    props: { organizationId, user, mobile: model.mobile },
                   }),
             Profile: () =>
               Predicate.isNull(user)

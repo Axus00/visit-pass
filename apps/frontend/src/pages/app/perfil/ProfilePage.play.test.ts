@@ -5,7 +5,7 @@ import * as Layer from 'effect/Layer';
 import * as Result from 'effect/Result';
 import * as Stream from 'effect/Stream';
 import { Component, Router } from 'effect/ui';
-import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing';
+import { HtmlLocator, HtmlPlay, TestImages } from 'effect/ui/html/testing';
 import { Locator, TestHost } from 'effect/ui/testing';
 
 import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
@@ -67,7 +67,8 @@ const PageUnderTest = ProfilePage.pipe(Component.provide(Theme.layer));
 const testLayer = sessionLayer.pipe(
   Layer.provideMerge(fakeConvexLayer),
   Layer.provideMerge(Router.memory({ routes: AppRoute, url: '/app/perfil' })),
-  Layer.provideMerge(TestHost.layer())
+  Layer.provideMerge(TestHost.layer()),
+  Layer.provideMerge(TestImages.layer)
 );
 
 const pushAccess = Effect.gen(function* () {
@@ -102,6 +103,33 @@ const enterFor = (unitId: string) =>
   );
 
 layer(testLayer, { buildPerTest: true })('ProfilePage', (it) => {
+  for (const status of ['failed', 'loaded'] as const) {
+    it.effect(`shows the correct avatar for a ${status} profile image`, () =>
+      Effect.gen(function* () {
+        yield* pushAccess;
+        const photo = { src: '/ana.jpg', referrerPolicy: 'no-referrer' };
+        const play = yield* HtmlPlay.make(PageUnderTest, {
+          organizationId: 'org_Altos',
+          user: { ...user, profilePictureUrl: photo.src },
+        });
+        const initials = Locator.text('AP');
+        const image = HtmlLocator.role('img', { name: 'Ana Pérez' });
+        yield* play.expect(initials).toExist();
+        if (status === 'failed') {
+          yield* TestImages.fail(photo);
+          yield* TestHost.settle;
+          yield* play.expect(initials).toExist();
+          yield* play.expect(image).toBeAbsent();
+          return;
+        }
+        yield* TestImages.load(photo);
+        yield* TestHost.settle;
+        yield* play.expect(initials).toBeAbsent();
+        yield* play.expect(image).toHaveAttribute('src', photo.src);
+      })
+    );
+  }
+
   it.effect('shows who is signed in and when they last signed in', () =>
     Effect.gen(function* () {
       yield* pushAccess;

@@ -25,9 +25,9 @@ import {
   type MembershipSummary,
   formatUnitAccessError,
 } from '#domain/UnitAccess';
+import { MembershipList } from '#memberships/queries/MembershipList';
 import * as Confect from '#session/services/Confect';
 
-import { MembershipList } from '../queries/MembershipList.ts';
 import { InviteMembershipDialog } from './InviteMembership.ts';
 import { MembershipListItem } from './MembershipListItem.ts';
 

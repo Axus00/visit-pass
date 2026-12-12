@@ -5,6 +5,7 @@
  */
 import * as Predicate from 'effect/Predicate';
 import type { Html } from 'effect/ui/html';
+import { Avatar as KitAvatar } from 'effect/ui/kit';
 
 import { Icon, cn, icons } from '@repo/ui';
 
@@ -19,8 +20,9 @@ export const BrandMark = <M>(
     readonly subtitle?: string | null | undefined;
   } = {}
 ) => {
-  const subtitle =
-    options.subtitle === undefined ? 'Control de acceso' : options.subtitle;
+  const subtitle = Predicate.isUndefined(options.subtitle)
+    ? 'Control de acceso'
+    : options.subtitle;
 
   return h.div
     .class(cn('flex items-center gap-3', options.class))
@@ -46,7 +48,7 @@ export const BrandMark = <M>(
 };
 
 /**
- * The React `Avatar`: the picture when there is one, the initials otherwise.
+ * Show initials until the profile picture loads, including when it fails.
  * `label` names it for assistive technology.
  */
 export const Avatar = <M>(
@@ -61,37 +63,51 @@ export const Avatar = <M>(
     readonly fallbackClass?: string | undefined;
   }
 ) =>
-  h.span
-    .attrs({
-      'data-slot': 'avatar',
-      'data-size': 'default',
-      ...(Predicate.isUndefined(options.label)
-        ? {}
-        : { 'aria-label': options.label }),
-      ...(Predicate.isUndefined(options.title) ? {} : { title: options.title }),
-    })
-    .class(
-      cn(
-        'group/avatar relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:border-border after:mix-blend-darken data-[size=2xl]:size-16 data-[size=lg]:size-10 data-[size=sm]:size-6 data-[size=xl]:size-12 dark:after:mix-blend-lighten',
-        options.class
-      )
-    )
-    .children(
-      Predicate.isNull(options.pictureUrl)
-        ? h.span
-            .attr('data-slot', 'avatar-fallback')
+  KitAvatar(h, {
+    props: {
+      src: options.pictureUrl ?? undefined,
+      referrerPolicy: 'no-referrer',
+    },
+    view: (avatar) =>
+      avatar
+        .root(
+          h.span
+            .attrs({
+              'data-slot': 'avatar',
+              'data-size': 'default',
+              ...(Predicate.isUndefined(options.label)
+                ? {}
+                : { 'aria-label': options.label }),
+              ...(Predicate.isUndefined(options.title)
+                ? {}
+                : { title: options.title }),
+            })
             .class(
               cn(
-                'flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-data-[size=2xl]/avatar:text-lg group-data-[size=sm]/avatar:text-xs group-data-[size=xl]/avatar:text-base',
-                options.fallbackClass
+                'group/avatar relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:border-border after:mix-blend-darken data-[size=2xl]:size-16 data-[size=lg]:size-10 data-[size=sm]:size-6 data-[size=xl]:size-12 dark:after:mix-blend-lighten',
+                options.class
               )
             )
-            .children(options.initials)
-        : h.img.attrs({
-            'data-slot': 'avatar-image',
-            class: 'aspect-square size-full rounded-full object-cover',
-            src: options.pictureUrl,
-            alt: options.alt,
-            referrerpolicy: 'no-referrer',
-          })
-    );
+        )
+        .children(
+          avatar.image(
+            h.img.attrs({
+              'data-slot': 'avatar-image',
+              class: 'aspect-square size-full rounded-full object-cover',
+              alt: options.alt,
+            })
+          ),
+          avatar
+            .fallback(
+              h.span
+                .attr('data-slot', 'avatar-fallback')
+                .class(
+                  cn(
+                    'flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-data-[size=2xl]/avatar:text-lg group-data-[size=sm]/avatar:text-xs group-data-[size=xl]/avatar:text-base',
+                    options.fallbackClass
+                  )
+                )
+            )
+            ?.children(options.initials)
+        ),
+  });

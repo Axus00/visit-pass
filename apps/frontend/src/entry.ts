@@ -1,3 +1,5 @@
+import * as Predicate from 'effect/Predicate';
+
 import './styles.css';
 
 import * as Effect from 'effect/Effect';
@@ -10,7 +12,7 @@ import { AppRoute } from './routes.ts';
 
 const root = document.getElementById('root');
 
-if (root === null) {
+if (Predicate.isNull(root)) {
   throw new Error('Visit Pass needs a #root element to mount.');
 }
 

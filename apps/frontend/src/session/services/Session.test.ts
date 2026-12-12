@@ -5,6 +5,7 @@ import * as Effect from 'effect/Effect';
 import * as Fiber from 'effect/Fiber';
 import * as Layer from 'effect/Layer';
 import * as Option from 'effect/Option';
+import * as Predicate from 'effect/Predicate';
 import * as Stream from 'effect/Stream';
 import { TestClock } from 'effect/testing';
 
@@ -56,7 +57,7 @@ const makeHarness = (options: {
     signUp: () => Promise.resolve(),
     signOut: () => undefined,
     switchToOrganization: ({ organizationId }) => {
-      if (options.user !== null)
+      if (Predicate.isNotNull(options.user))
         refresh({ user: options.user, organizationId });
       return Promise.resolve();
     },
@@ -75,14 +76,19 @@ const makeHarness = (options: {
     setAuth: (fetchToken: FetchToken, onChange?: OnChange) =>
       Effect.sync(() => {
         bindings.push(
-          onChange === undefined ? { fetchToken } : { fetchToken, onChange }
+          Predicate.isUndefined(onChange)
+            ? { fetchToken }
+            : { fetchToken, onChange }
         );
       }),
   } as unknown as WebSocketClient.WebSocketClient;
 
   const layer = Session.layer((onRefresh) => {
     refresh = onRefresh;
-    if (options.user !== null && options.organizationId !== undefined)
+    const hasOrganization =
+      Predicate.isNotNull(options.user) &&
+      Predicate.isNotUndefined(options.organizationId);
+    if (hasOrganization)
       onRefresh({ user: options.user, organizationId: options.organizationId });
     return Promise.resolve(client);
   }).pipe(

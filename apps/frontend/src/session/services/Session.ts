@@ -387,22 +387,27 @@ const makeSession = Effect.fnUntraced(function* (
     )
   );
 
-  const openHostedPage =
-    (open: (client: AuthKitClient) => Promise<void>) => () =>
-      withClient((live) => Effect.tryPromise(() => open(live))).pipe(
-        Effect.catch((error) =>
-          Effect.logError('AuthKit could not open its page', error.cause)
-        ),
-        Effect.asVoid
-      );
-
   return Session.of({
     changes,
     get: SubscriptionRef.get(state),
     signIn: ({ returnTo }) =>
-      openHostedPage((live) => live.signIn({ state: { returnTo } }))(),
+      withClient((live) =>
+        Effect.tryPromise(() => live.signIn({ state: { returnTo } }))
+      ).pipe(
+        Effect.catch((error) =>
+          Effect.logError('AuthKit could not open its page', error.cause)
+        ),
+        Effect.asVoid
+      ),
     signUp: ({ returnTo }) =>
-      openHostedPage((live) => live.signUp({ state: { returnTo } }))(),
+      withClient((live) =>
+        Effect.tryPromise(() => live.signUp({ state: { returnTo } }))
+      ).pipe(
+        Effect.catch((error) =>
+          Effect.logError('AuthKit could not open its page', error.cause)
+        ),
+        Effect.asVoid
+      ),
     signOut: ({ returnTo }) =>
       withClient((live) => Effect.sync(() => live.signOut({ returnTo }))).pipe(
         Effect.asVoid

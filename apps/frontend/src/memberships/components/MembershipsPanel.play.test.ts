@@ -13,8 +13,8 @@ import * as MembershipsShared from '@repo/backend/shared/memberships';
 
 import { ApartmentList } from '#apartments/queries/ApartmentList';
 import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
+import { MembershipList } from '#memberships/queries/MembershipList';
 
-import { MembershipList } from '../queries/MembershipList.ts';
 import { InviteMembershipCall } from './InviteMembership.ts';
 import {
   CopyAppLink,

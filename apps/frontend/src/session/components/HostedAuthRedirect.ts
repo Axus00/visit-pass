@@ -15,8 +15,7 @@ import {
   isSessionAuthenticated,
   isSessionLoading,
 } from '#domain/Session';
-
-import { Session } from '../services/Session.ts';
+import { Session } from '#session/services/Session';
 
 export const HostedAuthMode = Schema.Literals(['signIn', 'signUp']);
 export type HostedAuthMode = typeof HostedAuthMode.Type;

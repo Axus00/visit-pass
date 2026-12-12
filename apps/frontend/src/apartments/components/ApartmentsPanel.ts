@@ -28,6 +28,7 @@ import {
   menuClasses,
 } from '@repo/ui';
 
+import { ApartmentList } from '#apartments/queries/ApartmentList';
 import { failureToast, showToast } from '#common/commands/Toasts';
 import { FormDialog } from '#common/components/FormDialog';
 import { EmptyState, PageHeader } from '#common/components/PageParts';
@@ -42,7 +43,6 @@ import {
 import { MembershipList } from '#memberships/queries/MembershipList';
 import * as Confect from '#session/services/Confect';
 
-import { ApartmentList } from '../queries/ApartmentList.ts';
 import { ApartmentFormDialog, SaveApartment } from './ApartmentFormDialog.ts';
 
 const countOf = (count: number, singular: string, plural: string) =>

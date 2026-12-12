@@ -6,20 +6,19 @@
  */
 import * as Layer from 'effect/Layer';
 
+import { NewApartmentDialog } from '#apartments/components/ApartmentFormDialog';
+import { ApartmentsPanel } from '#apartments/components/ApartmentsPanel';
+import { UnitSettingsPanel } from '#apartments/components/UnitSettingsPanel';
 import {
   ApartmentFormDialogFeature,
   ApartmentsPanelFeature,
   UnitSettingsPanelFeature,
 } from '#shell/workspace/WorkspaceFeatures';
 
-import { NewApartmentDialog } from './components/ApartmentFormDialog.ts';
-import { ApartmentsPanel } from './components/ApartmentsPanel.ts';
-import { UnitSettingsPanel } from './components/UnitSettingsPanel.ts';
-
-export { ApartmentFormDialog } from './components/ApartmentFormDialog.ts';
-export { ApartmentsPanel } from './components/ApartmentsPanel.ts';
-export { UnitSettingsPanel } from './components/UnitSettingsPanel.ts';
-export { ApartmentList } from './queries/ApartmentList.ts';
+export { ApartmentFormDialog } from '#apartments/components/ApartmentFormDialog';
+export { ApartmentsPanel } from '#apartments/components/ApartmentsPanel';
+export { UnitSettingsPanel } from '#apartments/components/UnitSettingsPanel';
+export { ApartmentList } from '#apartments/queries/ApartmentList';
 
 /** The Apartamentos and Ajustes sections and the new Apartamento dialog, for the workspace's contracts. */
 export const ApartmentsFeaturesLive = Layer.mergeAll(

@@ -9,13 +9,13 @@ import { Menu } from 'effect/ui/kit';
 import { Icon, cn, icons, menuClasses } from '@repo/ui';
 
 import { SessionUser } from '#domain/Session';
-
 import {
   ChooseTheme,
   Theme,
   ThemePreference,
   themeOptions,
-} from '../theme/Theme.ts';
+} from '#shell/theme/Theme';
+
 import { Avatar } from './Brand.ts';
 
 /** "Ana Pérez", one of the two, or "Usuario"; empty names count as missing. */

@@ -76,7 +76,7 @@ export const OptionSelect = Html.component({
           id: triggerId,
           disabled: props.disabled === true,
           sideOffset: 4,
-          ...(props.placeholder === undefined
+          ...(Predicate.isUndefined(props.placeholder)
             ? {}
             : { placeholder: props.placeholder }),
         },

@@ -1,4 +1,5 @@
 import * as Effect from 'effect/Effect';
+import * as Predicate from 'effect/Predicate';
 import * as Random from 'effect/Random';
 import type { Toaster } from 'effect/ui/kit';
 
@@ -40,7 +41,7 @@ export const showToast = (
         id,
         type: content.type,
         title: content.title,
-        ...(content.description === undefined
+        ...(Predicate.isUndefined(content.description)
           ? {}
           : { description: content.description }),
       })
