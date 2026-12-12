@@ -6,20 +6,9 @@ import * as Result from 'effect/Result';
 
 import refs from '@repo/backend/refs';
 import * as ResidentialUnitsShared from '@repo/backend/shared/residentialUnits';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Badge,
-  Button,
-  Skeleton,
-  toast,
-} from '@repo/ui';
+import { Badge, Button, Skeleton, toast } from '@repo/ui';
+
+import * as CommonUI from '#modules/common-ui';
 
 import { ApartmentFormDialog } from './apartment-form-dialog.components';
 import { OptionSelect } from './option-select.components';
@@ -178,38 +167,38 @@ export function ApartmentsPanel({
         groupingWord={groupingWord}
       />
 
-      <AlertDialog
+      <CommonUI.FormDialog
         open={Predicate.isNotNull(apartmentToRemove)}
         onOpenChange={(open) => {
           if (open) return;
 
           setApartmentToRemove(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Eliminar Apartamento</AlertDialogTitle>
-            <AlertDialogDescription>
-              Un Apartamento que ya tuvo Membresías se desactiva en lugar de
-              eliminarse, y deja de poder elegirse al invitar.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isBusy}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={isBusy}
-              onClick={() => {
-                if (Predicate.isNull(apartmentToRemove)) return;
+        title="Eliminar Apartamento"
+        description="Un Apartamento que ya tuvo Membresías se desactiva en lugar de eliminarse, y deja de poder elegirse al invitar."
+        onSubmit={() => {
+          if (Predicate.isNull(apartmentToRemove)) return;
 
-                void removeApartment(apartmentToRemove);
-              }}
+          void removeApartment(apartmentToRemove);
+        }}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isBusy}
+              onClick={() => setApartmentToRemove(null)}
             >
+              Cancelar
+            </Button>
+            <Button type="submit" variant="destructive" disabled={isBusy}>
               Eliminar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+          </>
+        }
+      >
+        {null}
+      </CommonUI.FormDialog>
     </div>
   );
 }

@@ -5,20 +5,9 @@ import * as Predicate from 'effect/Predicate';
 import * as Result from 'effect/Result';
 
 import refs from '@repo/backend/refs';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Badge,
-  Button,
-  Skeleton,
-  toast,
-} from '@repo/ui';
+import { Badge, Button, Skeleton, toast } from '@repo/ui';
+
+import * as CommonUI from '#modules/common-ui';
 
 import { InviteMembershipDialog } from './invite-membership-dialog.components';
 import { OptionSelect } from './option-select.components';
@@ -109,41 +98,38 @@ export function MembershipsPanel({
         groupingWord={groupingWord}
       />
 
-      <AlertDialog
+      <CommonUI.FormDialog
         open={Predicate.isNotNull(membershipToRevoke)}
         onOpenChange={(open) => {
           if (open) return;
 
           setMembershipToRevoke(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Revocar Membresía</AlertDialogTitle>
-            <AlertDialogDescription>
-              La Membresía de {membershipToRevoke?.name} se revoca de inmediato
-              y no se puede deshacer. Volver a invitar a la persona crea una
-              Membresía nueva.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isRevoking}>
-              Cancelar
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={isRevoking}
-              onClick={() => {
-                if (Predicate.isNull(membershipToRevoke)) return;
+        title="Revocar Membresía"
+        description={`La Membresía de ${membershipToRevoke?.name ?? ''} se revoca de inmediato y no se puede deshacer. Volver a invitar a la persona crea una Membresía nueva.`}
+        onSubmit={() => {
+          if (Predicate.isNull(membershipToRevoke)) return;
 
-                void revokeMembership(membershipToRevoke);
-              }}
+          void revokeMembership(membershipToRevoke);
+        }}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isRevoking}
+              onClick={() => setMembershipToRevoke(null)}
             >
+              Cancelar
+            </Button>
+            <Button type="submit" variant="destructive" disabled={isRevoking}>
               Revocar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+          </>
+        }
+      >
+        {null}
+      </CommonUI.FormDialog>
     </div>
   );
 }
