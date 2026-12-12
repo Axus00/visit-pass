@@ -12,7 +12,6 @@
     "module": "ESNext",
     "allowJs": true,
     "isolatedModules": true,
-    "noEmit": true,
-    "jsx": "react-jsx"
+    "noEmit": true
   }
 }

@@ -36,8 +36,7 @@
     "**/build": true,
     "**/coverage": true,
     "**/.pids": true,
-    "**/.logs": true,
-    "**/routeTree.gen.ts": true
+    "**/.logs": true
   },
 
   // Git
@@ -65,12 +64,8 @@
     "*.css": "tailwindcss"
   },
 
-  // TanStack Router
+  // Generated code
   "files.readonlyInclude": {
-    "**/routeTree.gen.ts": true,
     "**/convex/_generated/*/**": true
-  },
-  "files.watcherExclude": {
-    "**/routeTree.gen.ts": true
   }
 }

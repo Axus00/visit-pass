@@ -1,6 +1,0 @@
-/*
- * Stylesheet for `@repo/ui/effect`, imported once by an Effect UI app after
- * `@repo/ui/styles`. React's Sonner injects this file at runtime; the Effect
- * `ToastRegion` draws Sonner's markup, so it loads the same rules here.
- */
-@import 'sonner/dist/styles.css';

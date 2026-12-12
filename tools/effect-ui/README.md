@@ -9,14 +9,15 @@ The screenshots and flows run the real app, every view, style and hook, in a tes
 - [fixture/protocol.ts](./fixture/protocol.ts) types what each boundary hands the UI, inferred from `@repo/backend/refs`.
 - [fixture/worlds.ts](./fixture/worlds.ts) holds the deterministic worlds: sessions, decoded query results, call outcomes and typed failures, with timestamps pinned to the capture clock and no profile pictures.
 - [fixture/runtime.ts](./fixture/runtime.ts) is the in-browser backend. It refuses any host but loopback, logs every boundary call and exposes `window.__visitPassFixture` (`calls`, `hold`, `release`, `failNext`, `pendingCount`) to the flow tests.
-- [react/](./react) maps that runtime onto `@workos-inc/authkit-react`, `convex/react` and `@confect/react`, and its `vite.config.mts` builds the unchanged original app only with `--mode fixture`, with inert public env values, into `.cache/effect-ui/react-fixture-dist`. The production build never imports anything under `tools/`. After the cutover an Effect UI adapter maps the same runtime onto the new services; scenarios, flows and worlds stay as they are.
+- [effect/](./effect) maps that runtime onto the Effect UI app's two boundary packages, `@workos-inc/authkit-js` (`createClient`) and `@confect/js` (`WebSocketClient.layer`), so the app's own entry, `Session` service and views run unchanged. Its `vite.config.mts` builds only with `--mode fixture`, with inert public env values, into `.cache/effect-ui/effect-fixture-dist`. The production build never imports anything under `tools/`.
+- The React adapters that built the original app (`react/`) were removed with React at the cutover. They live at the sealed fixture commit, which the baseline rebuild below archives; scenarios, flows and worlds are the same for both renderers.
 - [scenarios.mjs](./scenarios.mjs) drives each scene through roles, accessible names and visible Spanish text and asserts its state; [flows.test.mjs](./flows.test.mjs) covers inputs, keyboard, confirmations, pending states, typed failures, URLs and boundary calls.
 
-From the repo root, build and serve the original app's fixture build on `127.0.0.1:4317` (set `VISIT_PASS_FIXTURE_PORT` to move it), then check the fixture types and run the flows:
+From the repo root, build and serve the app's fixture build on `127.0.0.1:4317` (set `VISIT_PASS_FIXTURE_PORT` to move it), then check the fixture types and run the flows:
 
 ```sh
-(cd apps/frontend && pnpm exec vite build --config ../../tools/effect-ui/react/vite.config.mts --mode fixture)
-(cd apps/frontend && pnpm exec vite preview --config ../../tools/effect-ui/react/vite.config.mts --mode fixture) &
+(cd apps/frontend && pnpm exec vite build --config ../../tools/effect-ui/effect/vite.config.mts --mode fixture)
+(cd apps/frontend && pnpm exec vite preview --config ../../tools/effect-ui/effect/vite.config.mts --mode fixture) &
 ORIGIN=http://127.0.0.1:4317
 pnpm exec tsc -p tools/effect-ui/tsconfig.json
 VISIT_PASS_FIXTURE_ORIGIN="$ORIGIN" node --test --test-concurrency=1 tools/effect-ui/flows.test.mjs

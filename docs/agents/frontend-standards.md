@@ -1,56 +1,71 @@
 # Frontend Standards
 
-## Module imports
+The web app (`apps/frontend`) is a Vite SPA rendered with `effect/ui` and `effect/ui/html`. It has no React. Read the installed Effect UI guides before writing UI code: `apps/frontend/node_modules/effect/ai-docs/src/90_ui/**/LLMS.md` (basics, composition, data, state, forms, browser, routing, testing, kit).
 
-- Import application modules exposed through `#modules/*` with namespace import syntax.
-- Name the namespace after the module, such as `Authentication`, `CommonUI`, or `Forms`, and access its public API through that namespace.
+## Layout and imports
 
-```ts
-import * as Forms from '#modules/forms';
-
-Forms.useAppForm({ ... });
-```
+- `src/entry.ts` mounts `App` with `BrowserHost.mount` and `BrowserRouter.layer`. `src/App.ts` holds the route, the session, the viewport and the theme, and draws one page per route.
+- Code lives in slices: `src/shell` (frame, theme, unit access, workspace), `src/memberships`, `src/apartments`, `src/session` (AuthKit and Convex), `src/domain` (pure models), and `src/pages/<route>` for route pages.
+- Inside a slice, split by role: `components/`, `commands/`, `queries/`, `domain/`, and `testing/` for test-only fakes that the app never imports.
+- Import app code through the `#*` alias (`#memberships/queries/MyAccess`, `#domain/Session`). Within a folder, use relative `./File.ts` imports.
+- A slice that draws into another slice's screen does it through a `Feature.Service` contract (`src/shell/workspace/WorkspaceFeatures.ts`), and its `index.ts` exports the Layer that binds its components to those contracts (`MembershipsFeaturesLive`, `ApartmentsFeaturesLive`). `App.ts` provides those Layers on `SessionHost`.
+- Shared views, class maps and icons come from `@repo/ui`. Lint rejects React, TanStack, Base UI, Sonner, `lucide-react`, `convex/react` and `@confect/react` imports.
 
 ## Backend-derived types
 
 - Frontend-owned types are reserved for presentation-only state that has no backend representation; every persisted entity and function payload type is inferred from the backend.
-- For Confect functions, infer arguments, decoded returns, and typed errors with `Ref.Args`, `Ref.Returns`, and `Ref.Error` from the generated `@repo/backend/refs` tree.
+- For Confect functions, infer arguments, decoded returns, and typed errors with `Ref.Args`, `Ref.Returns`, and `Ref.Error` from the generated `@repo/backend/refs` tree. Use the backend's schemas (`@repo/backend/shared/*`, `Id(...)` from `@repo/backend/id`) when a model or message field carries a backend value.
 - Infer persisted documents from generated document types such as `UsersDoc` from `@repo/backend/docs`, or with Convex's generated `Doc<'tableName'>` where the generated data model is available.
 - Infer an operation's document ID from that operation's function arguments; otherwise use the generated `Id<'tableName'>`.
 
-## Route-local features
+## Components
 
-- Co-locate functionality shared within a route subtree in a `-feat/` directory.
-- Every `-feat/` directory exposes a deliberate public API through `-feat/index.ts`, with exports at the top of the barrel file.
-- Nested routes import parent-route functionality through the parent `-feat` API.
-- When an export's consumers span sibling subtrees — no single `-feat` is an ancestor of all of them — promote it to a `#modules/*` module. Promote on the third consumer.
-- Namespace route imports as `*Route` and route feature imports as `*RouteFeat`.
+- A component is `Html.component({ name, props, model, message, events?, queries? }).make({ init, update, subscriptions?, view })`. Props, models and messages are Schemas, so they stay serialisable and testable.
+- Messages are `UiSchema.TaggedEnum` members named in the past tense (`ClickedSave`, `ChangedEmail`, `SettledInvite`). Events a parent hears are past-tense too (`Closed`, `Picked`).
+- Export a `…NoDeps` component for tests when the component provides Layers, and the provided one (`NoDeps.pipe(Component.provide([...]))`) for the app.
+- `view` stays pure. Browser APIs reach a component through subscriptions (`HtmlSubscription.onMediaQuery`), mounts or Commands, never from `view`.
+- Keep long-lived services (the session, the theme, feature contracts) on `SessionHost` or above. A keyed `Component.provide` rebuilds every Layer on its component when the key changes.
 
-```ts
-import * as AppRouteFeat from '#routes/_authenticated/app/-feat';
+## Routing
 
-AppRouteFeat.ExampleWorkflowPanel;
-```
+- `src/routes.ts` declares every URL in one `Route.union`. URLs are part of the product: `/signin`, `/signup`, `/callback`, `/signout`, `/signout-callback` are fixed, and WorkOS is configured with the last two.
+- Links are anchors with `AppRoute.X.href(...)`; the browser router handles same-origin clicks, back, forward and reloads.
+- Navigate from code with `AppNavigation.X.push(...)` / `.replace(...)` Commands, or `NavigateToHref` for a URL held as text, such as a `returnTo`. Accept a `returnTo` only through `isSafeReturnTo`.
+- A route that needs a session goes in `isProtectedRoute`. The root shows the global spinner until the session is authenticated and sends an anonymous visitor to `/signin?returnTo=<url>`.
+- A page that watches queries is called from `App.ts` with `{ key, fallback }`. A dead live query fails the page, the fallback draws the route error screen, and "Intentar de nuevo" rekeys the page so it subscribes again. Do not branch on defects in views.
+
+## Data
+
+- Read live data with one `Query.StreamService` per backend query, in the slice that owns it, built from `liveResult(ref)` and `follow(ref, toArgs)` in `#session/services/Confect`. A query's value is `AsyncResult<Result<Returns, TypedError>>`: `Initial` is loading, `Result.Failure` is a typed error the view shows, and an untyped failure fails the page.
+- Return `undefined` from a query's `args` to disable it, for example while the session has no Organization.
+- Write with `Confect.mutation` / `Confect.action` inside a `Command.Service` whose `static layer` captures `WebSocketClient`. Keep `pending` in the model, set on the click and cleared by the settle message, and disable the action while it runs, including keyboard submission.
+- Anything that must outlive the component that started it (an Organization switch, a navigation, a toast) runs inside the Command body, made uninterruptible, and does not rely on a settle message.
 
 ## Forms
 
-- Register reusable TanStack Form controls through the application form hook so forms can use `form.AppField` and field components such as `field.InputField`.
-
-## TanStack tables
-
-- Declare TanStack Table column definitions at module scope, outside React component functions.
-- Use a module-scope column factory when cells need component callbacks, and memoize the factory result inside the component.
+- Use `effect/ui`'s `Validation` with `mode: 'onSubmit'`. The model holds the form state and `pending`; `submit` then `validate(form).value` gates the call, and `validate(form).fields[name]` draws the messages.
+- Check backend rules with the backend's schema (`Validation.Rule.fromSchema(Dto.fields.x, message)`), keep the Spanish messages, trim values before the call, and make no call for an invalid submit.
+- Keep the browser's own `type="email"` check: do not set `novalidate`. Mark required fields with `aria-required` and the visible asterisk, not the `required` attribute.
+- Dialog forms autofocus the first field, submit on Enter or Ctrl+Enter, close and discard their values on Escape, and stay open with their values when the backend refuses.
 
 ## Tailwind class values
 
-- Wrap Tailwind class strings declared outside a common `className` JSX context with the `tw` tagged template or compose them with `cn` from `@repo/ui` so editor autocomplete and formatting can detect them.
+- Copy classes and `data-slot` attributes from `@repo/ui`'s class maps (`buttonVariants`, `dialogClasses`, `menuClasses`, …); the shared stylesheet selects on them.
+- Wrap Tailwind class strings declared outside a `.class(...)` call with the `tw` tagged template or compose them with `cn` from `@repo/ui`, so editor autocomplete and formatting can detect them.
 
 ## Toast notifications
 
-- Use `toast` from `@repo/ui` (Sonner) for success and failure feedback from user actions. Disable the action while it runs. Show a pending toast when the interface gives no other pending feedback.
+- Raise success and failure feedback from Commands through the kit `Toaster` service (`showToast` / `failureToast`), with the backend error's formatted Spanish text. `ToastRegion` on the root draws them. Disable the action while it runs, and show a pending toast only when the interface gives no other pending feedback.
 
-## Mobile overlays
+## Overlays and mobile
 
-- Use `Sheet` for mobile modals and overlays.
-- Overlay footers that contain actions must include mobile navigation and safe-area bottom clearance.
+- Menus, selects, tabs, dialogs and toggle groups are the `effect/ui/kit` headless widgets drawn with `@repo/ui`'s class maps. Draw a menu's or select's positioner only while the widget is `open || mounted`, so a closed popup leaves the page.
+- `AppModel.mobile` follows `(max-width: 767px)`. Pass it down as a prop: on mobile, dialogs draw as bottom sheets (`sheetClasses`, side `bottom`).
+- Overlay footers that contain actions must include mobile navigation and safe-area bottom clearance (`env(safe-area-inset-bottom)`).
 - Keep the form body scrollable while its action footer remains reachable.
+
+## Tests
+
+- Scene tests (`*.scene.test.ts`) drive one component with `HtmlScene`; play tests (`*.play.test.ts`) mount screens with `HtmlPlay` over `TestHost.layer()` and `Router.memory(...)`. Assert through roles, labels and visible Spanish text.
+- Fake the backend with the test `WebSocketClient` in `#memberships/testing/FakeConvex` and a `Session.of(...)`; never ship a fake in the app.
+- `tools/effect-ui` builds the real app against a fixture backend (`--mode fixture`) for the screenshot comparison and the browser flows. Run them after UI changes.

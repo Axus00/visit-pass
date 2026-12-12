@@ -22,12 +22,13 @@
       "@confect/core/*": [
         "../../apps/frontend/node_modules/@confect/core/dist/*.d.ts"
       ],
-      "@confect/react": [
-        "../../apps/frontend/node_modules/@confect/react/dist/index.d.ts"
+      "@confect/js": [
+        "../../apps/frontend/node_modules/@confect/js/dist/index.d.ts"
       ],
-      "react": ["../../apps/frontend/node_modules/@types/react/index.d.ts"],
-      "react/*": ["../../apps/frontend/node_modules/@types/react/*"]
+      "@workos-inc/authkit-js": [
+        "../../apps/frontend/node_modules/@workos-inc/authkit-js/dist/index.d.ts"
+      ]
     }
   },
-  "include": ["fixture/*.ts", "react/*.ts"]
+  "include": ["fixture/*.ts", "effect/*.ts"]
 }
