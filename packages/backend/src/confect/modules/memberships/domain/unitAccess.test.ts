@@ -65,6 +65,16 @@ describe('planUnitAccess', () => {
     ).toEqual({ type: 'keep' });
   });
 
+  it('withdraws a revoked Rol even while another Invitación awaits an answer', () => {
+    expect(
+      planUnitAccess({
+        current: activeAccess(['residente']),
+        roles: [],
+        hasPendingInvitation: true,
+      })
+    ).toEqual({ type: 'withdraw', externalMembershipId: 'om_1' });
+  });
+
   it('never creates access for someone who has not accepted', () => {
     expect(
       planUnitAccess({ current: null, roles: [], hasPendingInvitation: true })

@@ -1,6 +1,8 @@
 import * as Predicate from 'effect/Predicate';
 
-import { type Role, toExternalRoleSlugs } from './roles';
+import { ROLES, type Role, toExternalRoleSlugs } from './roles';
+
+const APP_ROLE_SLUGS = toExternalRoleSlugs(ROLES);
 
 /** The WorkOS organization membership of one Usuario in one Unidad residencial. */
 export type ExternalUnitAccess = {
@@ -17,8 +19,8 @@ export type UnitAccessPlan =
 /**
  * Decides how WorkOS must change to mirror the local Membresías (ADR 0008):
  * access exists while one is active and carries the union of their Roles. A
- * Usuario who only has an Invitación to answer keeps whatever WorkOS gave them
- * through its link, so answering does not sign them out mid-way.
+ * Usuario who only has an Invitación to answer keeps the `member` access WorkOS
+ * gave them through its link, so answering does not sign them out mid-way.
  */
 export const planUnitAccess = (args: {
   readonly current: ExternalUnitAccess | null;
@@ -40,7 +42,11 @@ export const planUnitAccess = (args: {
     return mirrorsRoles ? { type: 'keep' } : { type: 'grant', roleSlugs };
   }
 
-  const shouldWithdraw = isCurrentlyActive && !hasPendingInvitation;
+  const holdsOnlyLinkAccess =
+    isCurrentlyActive &&
+    !current.roleSlugs.some((slug) => APP_ROLE_SLUGS.includes(slug));
+  const isAwaitingAnswer = hasPendingInvitation && holdsOnlyLinkAccess;
+  const shouldWithdraw = isCurrentlyActive && !isAwaitingAnswer;
 
   return shouldWithdraw
     ? { type: 'withdraw', externalMembershipId: current.id }
