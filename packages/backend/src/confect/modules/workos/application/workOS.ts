@@ -88,8 +88,9 @@ export class WorkOSService extends Context.Service<
     };
     invitations: {
       /**
-       * Answers null when WorkOS refuses, as it does for someone already in
-       * the organization. WorkOS never emails it: the app sends its own.
+       * Answers null when WorkOS refuses with a 4xx, as it does for someone
+       * already in the organization; other failures fail. WorkOS never emails
+       * it: the app sends its own.
        */
       send(args: {
         email: string;

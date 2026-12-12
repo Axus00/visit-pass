@@ -3,6 +3,7 @@ import * as EffectVitestUtils from '@effect/vitest/utils';
 import { NotFoundException } from '@workos-inc/node';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
+import * as Result from 'effect/Result';
 import { vi } from 'vitest';
 
 import * as Application from '../application';
@@ -296,7 +297,36 @@ describe('WorkOSService.invitations', () => {
       Effect.provide(
         makeWorkOSServiceLayer({
           sendInvitation: () =>
-            Promise.reject(new Error('user is already a member')),
+            Promise.reject(
+              Object.assign(new Error('user is already a member'), {
+                status: 400,
+              })
+            ),
+        })
+      )
+    )
+  );
+
+  it.effect('fails when WorkOS cannot be reached, so the caller retries', () =>
+    Effect.gen(function* () {
+      const workos = yield* Application.WorkOSService;
+
+      const result = yield* Effect.result(
+        workos.invitations.send({
+          email: 'rosa@example.test',
+          externalOrganizationId: 'org_north',
+          expiresInDays: 30,
+        })
+      );
+
+      EffectVitestUtils.assertTrue(Result.isFailure(result));
+    }).pipe(
+      Effect.provide(
+        makeWorkOSServiceLayer({
+          sendInvitation: () =>
+            Promise.reject(
+              Object.assign(new Error('service unavailable'), { status: 503 })
+            ),
         })
       )
     )

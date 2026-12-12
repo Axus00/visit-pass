@@ -330,12 +330,25 @@ export const workOSLayerNoDeps = Layer.effect(
             )
             .pipe(
               Effect.map(toExternalInvitation),
-              Effect.catch((error) =>
-                Effect.logInfo(
+              Effect.catch((error) => {
+                // A refusal is a 4xx; auth, rate limits and outages are retried.
+                const status = Predicate.hasProperty(error.cause, 'status')
+                  ? error.cause.status
+                  : undefined;
+                const isRefusal =
+                  Predicate.isNumber(status) &&
+                  status >= 400 &&
+                  status < 500 &&
+                  status !== 401 &&
+                  status !== 429;
+
+                if (!isRefusal) return Effect.fail(error);
+
+                return Effect.logInfo(
                   '[WorkOSService.invitations.send] WorkOS refused the invitation',
                   { cause: error.cause }
-                ).pipe(Effect.as(null))
-              )
+                ).pipe(Effect.as(null));
+              })
             );
         }),
         getOne: Effect.fn('WorkOSService.invitations.getOne')(function* (args) {
