@@ -5,6 +5,7 @@ import * as Effect from 'effect/Effect';
 
 import refs from './_generated/refs';
 import { DatabaseReader, DatabaseWriter } from './_generated/services';
+import usersTable from './_generated/tables/users';
 import * as Authentication from './modules/authentication';
 import * as Users from './modules/users';
 import * as TestConfect from './test.setup';
@@ -37,7 +38,7 @@ const seedUser = Effect.fn('seedUser')(function* (args: {
 }) {
   const writer = yield* DatabaseWriter;
 
-  return yield* writer.table('users').insert({
+  return yield* writer.table(usersTable).insert({
     externalId: args.externalId,
     identityTokenIdentifier: `seed|${args.externalId}`,
     email: args.email,
@@ -200,7 +201,7 @@ describe('users', () => {
         Effect.gen(function* () {
           const reader = yield* DatabaseReader;
 
-          return yield* reader.table('users').get(created._id);
+          return yield* reader.table(usersTable).get(created._id);
         }),
         Users.UsersDocSchema
       );

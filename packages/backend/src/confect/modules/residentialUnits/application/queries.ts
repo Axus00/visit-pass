@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect';
 import type { Id } from '#convex/_generated/dataModel';
 
 import { DatabaseReader } from '../../../_generated/services';
+import residentialUnitsTable from '../../../_generated/tables/residentialUnits';
 
 // -*******************************************************************************-
 // API
@@ -14,7 +15,7 @@ export const getOneById = Effect.fn('ResidentialUnits.getOneById')(function* (
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('residentialUnits')
+    .table(residentialUnitsTable)
     .get(id)
     .pipe(
       Effect.catchTags({
@@ -29,7 +30,7 @@ export const getOneBySlug = Effect.fn('ResidentialUnits.getOneBySlug')(
     const reader = yield* DatabaseReader;
 
     return yield* reader
-      .table('residentialUnits')
+      .table(residentialUnitsTable)
       .get('by_slug', slug)
       .pipe(
         Effect.catchTags({
@@ -46,7 +47,7 @@ export const getOneByExternalOrganizationId = Effect.fn(
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('residentialUnits')
+    .table(residentialUnitsTable)
     .get('by_externalOrganizationId', externalOrganizationId)
     .pipe(
       Effect.catchTags({

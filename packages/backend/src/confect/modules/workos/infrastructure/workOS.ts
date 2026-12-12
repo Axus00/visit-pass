@@ -28,10 +28,14 @@ const toExternalInvitation = (
 });
 
 /** One slug travels as `roleSlug`, which every environment accepts. */
-const toRoleOptions = (roleSlugs: ReadonlyArray<string>) =>
-  roleSlugs.length === 1
-    ? { roleSlug: roleSlugs[0] }
+const toRoleOptions = (
+  roleSlugs: ReadonlyArray<string>
+): { roleSlug: string } | { roleSlugs: Array<string> } => {
+  const [onlySlug, ...otherSlugs] = roleSlugs;
+  return Predicate.isNotUndefined(onlySlug) && otherSlugs.length === 0
+    ? { roleSlug: onlySlug }
     : { roleSlugs: [...roleSlugs] };
+};
 
 export const makeWorkOSUserFixture = (
   overrides: Partial<Domain.WorkOSUser> = {}
@@ -133,11 +137,22 @@ export const workOSLayerNoDeps = Layer.effect(
             .use((client) =>
               client.userManagement.createUser({
                 email: input.email,
-                emailVerified: input.emailVerified,
-                firstName: input.firstName ?? undefined,
-                lastName: input.lastName ?? undefined,
-                externalId: input.externalId,
-                password: input.password,
+                // Absent fields are left out, as JSON drops `undefined`.
+                ...(Predicate.isUndefined(input.emailVerified)
+                  ? {}
+                  : { emailVerified: input.emailVerified }),
+                ...(Predicate.isNullish(input.firstName)
+                  ? {}
+                  : { firstName: input.firstName }),
+                ...(Predicate.isNullish(input.lastName)
+                  ? {}
+                  : { lastName: input.lastName }),
+                ...(Predicate.isUndefined(input.externalId)
+                  ? {}
+                  : { externalId: input.externalId }),
+                ...(Predicate.isUndefined(input.password)
+                  ? {}
+                  : { password: input.password }),
               })
             )
             .pipe(

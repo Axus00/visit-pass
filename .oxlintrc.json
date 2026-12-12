@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "react", "import"],
+  "plugins": ["typescript", "import"],
   "categories": {
     "correctness": "error"
   },
@@ -20,13 +20,29 @@
           {
             "group": ["#modules/*/*", "#/*/*"],
             "message": "Import from the module public API instead, for example '#modules/organizations'."
+          },
+          {
+            "group": [
+              "react",
+              "react/*",
+              "react-dom",
+              "react-dom/*",
+              "@tanstack/*",
+              "@base-ui/*",
+              "sonner",
+              "lucide-react",
+              "@workos-inc/authkit-react",
+              "convex/react",
+              "@confect/react",
+              "@repo/ui/components/*"
+            ],
+            "message": "The web app renders with effect/ui and has no React: take shared views and class maps from '@repo/ui', and icons from its `Icon`."
           }
         ]
       }
     ],
     "import/no-cycle": ["error", { "ignoreTypes": true }],
-    "typescript/no-import-type-side-effects": "error",
-    "react/exhaustive-deps": "warn"
+    "typescript/no-import-type-side-effects": "error"
   },
   "ignorePatterns": [
     "**/convex/_generated/**",

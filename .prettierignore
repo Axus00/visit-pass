@@ -9,9 +9,6 @@ pnpm-lock.yaml
 packages/backend/src/convex/**/*.ts
 !packages/backend/src/convex/convex.config.ts
 
-# TanStack Router
-**/routeTree.gen.ts
-
 # Public assets
 public/
 

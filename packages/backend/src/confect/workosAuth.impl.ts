@@ -1,7 +1,6 @@
-import { FunctionImpl, GroupImpl } from '@confect/server';
 import * as Layer from 'effect/Layer';
 
-import databaseSchema from './_generated/schema';
+import { FunctionImpl, GroupImpl } from './_generated/server';
 import { authKitEvent } from './workosAuth';
 import workosAuth from './workosAuth.spec';
 
@@ -10,7 +9,6 @@ import workosAuth from './workosAuth.spec';
 // -*******************************************************************************-
 
 const authKitEventImpl = FunctionImpl.make(
-  databaseSchema,
   workosAuth,
   'authKitEvent',
   authKitEvent
@@ -20,7 +18,7 @@ const authKitEventImpl = FunctionImpl.make(
 // API
 // -*******************************************************************************-
 
-export default GroupImpl.make(databaseSchema, workosAuth).pipe(
+export default GroupImpl.make(workosAuth).pipe(
   Layer.provide(authKitEventImpl),
   GroupImpl.finalize
 );

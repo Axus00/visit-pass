@@ -4,6 +4,7 @@ import * as Predicate from 'effect/Predicate';
 import type { Id } from '#convex/_generated/dataModel';
 
 import { DatabaseReader } from '../../../_generated/services';
+import membershipsTable from '../../../_generated/tables/memberships';
 import * as CommonEmailAddressesDomain from '../../commonEmailAddresses/domain';
 import * as Domain from '../domain';
 
@@ -17,7 +18,7 @@ export const getOneById = Effect.fn('Memberships.getOneById')(function* (
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('memberships')
+    .table(membershipsTable)
     .get(id)
     .pipe(
       Effect.catchTags({
@@ -49,7 +50,7 @@ export const listByUnit = Effect.fn('Memberships.listByUnit')(function* (
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('memberships')
+    .table(membershipsTable)
     .index('by_residentialUnitId_and_status', (q) =>
       q.eq('residentialUnitId', residentialUnitId)
     )
@@ -62,7 +63,7 @@ export const listByUnitAndEmail = Effect.fn('Memberships.listByUnitAndEmail')(
     const reader = yield* DatabaseReader;
 
     return yield* reader
-      .table('memberships')
+      .table(membershipsTable)
       .index('by_residentialUnitId_and_email', (q) =>
         q
           .eq('residentialUnitId', residentialUnitId)
@@ -78,7 +79,7 @@ export const listActiveByUser = Effect.fn('Memberships.listActiveByUser')(
     const reader = yield* DatabaseReader;
 
     return yield* reader
-      .table('memberships')
+      .table(membershipsTable)
       .index('by_userId_and_status', (q) =>
         q.eq('userId', userId).eq('status', 'active')
       )
@@ -92,7 +93,7 @@ export const listPendingByEmail = Effect.fn('Memberships.listPendingByEmail')(
     const reader = yield* DatabaseReader;
 
     return yield* reader
-      .table('memberships')
+      .table(membershipsTable)
       .index('by_email_and_status', (q) =>
         q
           .eq('email', CommonEmailAddressesDomain.normalizeEmailAddress(email))
@@ -108,7 +109,7 @@ export const listByApartment = Effect.fn('Memberships.listByApartment')(
     const reader = yield* DatabaseReader;
 
     return yield* reader
-      .table('memberships')
+      .table(membershipsTable)
       .index('by_apartmentId', (q) => q.eq('apartmentId', apartmentId))
       .collect()
       .pipe(Effect.catchTag('DocumentDecodeError', Effect.die));
@@ -121,7 +122,7 @@ export const getOneByExternalInvitationId = Effect.fn(
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('memberships')
+    .table(membershipsTable)
     .get('by_externalInvitationId', externalInvitationId)
     .pipe(
       Effect.catchTags({

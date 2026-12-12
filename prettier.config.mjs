@@ -18,7 +18,6 @@ const config = {
   tailwindFunctions: ['cx', 'cva', 'tw', 'cn'],
   importOrder: [
     '<BUILTIN_MODULES>',
-    '^(react|react-dom)$',
     '<THIRD_PARTY_MODULES>',
     '^@repo/(.*)$',
     '^@/.*$',

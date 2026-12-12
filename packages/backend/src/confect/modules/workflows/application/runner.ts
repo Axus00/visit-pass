@@ -51,7 +51,12 @@ export function makeConfectWorkflowRunner<E>(
         ref,
         args,
         (functionReference, encodedArgs) =>
-          step.runQuery(functionReference, encodedArgs, options),
+          // `undefined` still reaches the step; only its tuple type refuses it.
+          step.runQuery(
+            functionReference,
+            encodedArgs,
+            options as QueryOptions
+          ),
         mapUnknownWorkflowError
       ),
     runMutation: (ref, args, options) =>
@@ -59,7 +64,12 @@ export function makeConfectWorkflowRunner<E>(
         ref,
         args,
         (functionReference, encodedArgs) =>
-          step.runMutation(functionReference, encodedArgs, options),
+          // `undefined` still reaches the step; only its tuple type refuses it.
+          step.runMutation(
+            functionReference,
+            encodedArgs,
+            options as MutationOptions
+          ),
         mapUnknownWorkflowError
       ),
     runAction: (ref, args, options) =>
@@ -67,7 +77,12 @@ export function makeConfectWorkflowRunner<E>(
         ref,
         args,
         (functionReference, encodedArgs) =>
-          step.runAction(functionReference, encodedArgs, options),
+          // `undefined` still reaches the step; only its tuple type refuses it.
+          step.runAction(
+            functionReference,
+            encodedArgs,
+            options as ActionOptions
+          ),
         mapUnknownWorkflowError
       ),
   };

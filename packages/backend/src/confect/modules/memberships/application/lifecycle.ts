@@ -8,6 +8,7 @@ import type { Id } from '#convex/_generated/dataModel';
 import type { MembershipsDoc } from '../../../_generated/docs';
 import refs from '../../../_generated/refs';
 import { DatabaseWriter, Scheduler } from '../../../_generated/services';
+import membershipsTable from '../../../_generated/tables/memberships';
 import * as ApartmentsApplication from '../../apartments/application';
 import * as ApartmentsDomain from '../../apartments/domain';
 import * as CommonEmailAddressesDomain from '../../commonEmailAddresses/domain';
@@ -151,7 +152,7 @@ export const inviteMembership = Effect.fn('Memberships.inviteMembership')(
     const now = yield* Clock.currentTimeMillis;
 
     const membershipId = yield* writer
-      .table('memberships')
+      .table(membershipsTable)
       .insert({
         residentialUnitId,
         role: dto.role,
@@ -193,7 +194,7 @@ export const revokeMembership = Effect.fn('Memberships.revokeMembership')(
     const now = yield* Clock.currentTimeMillis;
 
     yield* writer
-      .table('memberships')
+      .table(membershipsTable)
       .patch(membership._id, {
         status: 'revoked',
         revokedAt: now,

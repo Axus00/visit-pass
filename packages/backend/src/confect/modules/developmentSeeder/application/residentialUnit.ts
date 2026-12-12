@@ -3,6 +3,9 @@ import * as Effect from 'effect/Effect';
 import * as Predicate from 'effect/Predicate';
 
 import { DatabaseWriter } from '../../../_generated/services';
+import apartmentsTable from '../../../_generated/tables/apartments';
+import membershipsTable from '../../../_generated/tables/memberships';
+import residentialUnitsTable from '../../../_generated/tables/residentialUnits';
 import * as ApartmentsApplication from '../../apartments/application';
 import * as MembershipsApplication from '../../memberships/application';
 import * as ResidentialUnitsApplication from '../../residentialUnits/application';
@@ -33,14 +36,14 @@ export const seedDevelopmentResidentialUnit = Effect.fn(
   );
 
   const residentialUnitId = Predicate.isNull(existingUnit)
-    ? yield* writer.table('residentialUnits').insert({
+    ? yield* writer.table(residentialUnitsTable).insert({
         name: seed.name,
         slug: seed.slug,
         groupingWord: seed.groupingWord,
         externalOrganizationId,
       })
     : yield* writer
-        .table('residentialUnits')
+        .table(residentialUnitsTable)
         .patch(existingUnit._id, { externalOrganizationId })
         .pipe(Effect.as(existingUnit._id));
 
@@ -55,7 +58,7 @@ export const seedDevelopmentResidentialUnit = Effect.fn(
         if (Predicate.isNotNull(apartment)) return;
 
         yield* writer
-          .table('apartments')
+          .table(apartmentsTable)
           .insert({ residentialUnitId, ...label });
       }),
     { discard: true }
@@ -74,7 +77,7 @@ export const seedDevelopmentResidentialUnit = Effect.fn(
   if (!isAlreadyAdministrator) {
     const now = yield* Clock.currentTimeMillis;
 
-    yield* writer.table('memberships').insert({
+    yield* writer.table(membershipsTable).insert({
       residentialUnitId,
       role: 'administrator',
       name: seed.administrator.name,

@@ -1,0 +1,60 @@
+/*
+ * The toast stylesheet the app imports once as `@repo/ui/toasts.css`:
+ * Sonner's own rules, then the reset for the kit's viewport.
+ */
+@import './vendor/sonner.css';
+
+/*
+ * The kit's `ToastProvider` shows its viewport as a manual popover, and the
+ * browser gives a popover a box of its own: `inset: 0`, fit-content sizes,
+ * `overflow: auto` and the `Canvas` colors. That box clips Sonner's
+ * absolutely placed toasts to nothing. `:where` keeps this reset below
+ * Sonner's rules, which place the region as Sonner's `<ol>` was; Tailwind's
+ * preflight already zeroes the popover's margin, border and padding.
+ */
+:where([data-sonner-toaster][popover]) {
+  inset: auto;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  color: inherit;
+  background-color: transparent;
+}
+
+/*
+ * A shown popover also gets a transparent `::backdrop` over the whole
+ * viewport. The viewport shows itself again above every open dialog, so its
+ * backdrop would join the dialog's compositor layer and redraw the dialog's
+ * antialiased edges, and the toasts' icons, differently from the React app.
+ * It draws nothing and takes no presses, so it is removed.
+ */
+[data-sonner-toaster][popover]::backdrop {
+  display: none;
+}
+
+/* The kit supplies the drag distance and the direction on release. */
+[data-sonner-toast] {
+  --swipe-amount-x: var(--toast-swipe-movement-x, 0px);
+  --swipe-amount-y: var(--toast-swipe-movement-y, 0px);
+}
+
+[data-sonner-toast][data-swiping] {
+  transform: var(--y) translate(var(--swipe-amount-x), var(--swipe-amount-y));
+  user-select: none;
+}
+
+[data-sonner-toast][data-swipe-direction] {
+  animation: 200ms ease-out forwards;
+}
+
+[data-sonner-toast][data-swipe-direction='up'] {
+  animation-name: swipe-out-up;
+}
+
+[data-sonner-toast][data-swipe-direction='down'] {
+  animation-name: swipe-out-down;
+}
+
+[data-sonner-toast][data-swipe-direction='right'] {
+  animation-name: swipe-out-right;
+}

@@ -1,16 +1,27 @@
-import { defineSchema as $defineSchema } from "convex/server";
-import { Table as $Table } from "@confect/server";
+import { defineSchema as defineSchema_ } from "convex/server";
+import { Table as Table_ } from "@confect/server";
 
-import apartments from "./tables/apartments";
-import exampleWorkflowRuns from "./tables/exampleWorkflowRuns";
-import memberships from "./tables/memberships";
-import residentialUnits from "./tables/residentialUnits";
-import users from "./tables/users";
+import apartmentsTable from "./tables/apartments";
+import exampleWorkflowRunsTable from "./tables/exampleWorkflowRuns";
+import membershipsTable from "./tables/memberships";
+import residentialUnitsTable from "./tables/residentialUnits";
+import usersTable from "./tables/users";
 
-export default $defineSchema({
-  apartments: $Table.tableDefinition(apartments),
-  exampleWorkflowRuns: $Table.tableDefinition(exampleWorkflowRuns),
-  memberships: $Table.tableDefinition(memberships),
-  residentialUnits: $Table.tableDefinition(residentialUnits),
-  users: $Table.tableDefinition(users),
+/**
+ * Convex schema containing the validators and indexes for every application table.
+ * Use it for deployment or pass it to the test backend.
+ *
+ * **Gotchas**
+ *
+ * Importing this module constructs every table's deployment definition. Import
+ * individual handles from `_generated/tables` in function implementations.
+ *
+ * @category schemas
+ */
+export default defineSchema_({
+  apartments: Table_.tableDefinition(apartmentsTable),
+  exampleWorkflowRuns: Table_.tableDefinition(exampleWorkflowRunsTable),
+  memberships: Table_.tableDefinition(membershipsTable),
+  residentialUnits: Table_.tableDefinition(residentialUnitsTable),
+  users: Table_.tableDefinition(usersTable),
 });

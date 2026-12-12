@@ -2,13 +2,14 @@
 import { TestConfect as TestConfect_ } from '@confect/test';
 
 import convexSchema from './_generated/convexSchema';
-import confectSchema from './_generated/schema';
+import type confectSchema from './_generated/schema';
+import tableNames from './_generated/tableNames';
 
 export const TestConfect = TestConfect_.TestConfect<typeof confectSchema>();
 
 // oxlint-disable-next-line effecttsgo/lazy-effect -- `@confect/test` intentionally returns a factory so each test receives an isolated Layer.
-export const layer = TestConfect_.layer(
-  confectSchema,
+export const layer = TestConfect_.layer<typeof confectSchema>(
+  tableNames,
   convexSchema,
   import.meta.glob([
     '/src/convex/**/*.{ts,js}',

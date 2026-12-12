@@ -13,7 +13,7 @@ export const createDevelopmentAccount = Effect.fn(
   'DevelopmentSeeder.createDevelopmentAccount'
 )(
   function* (account: Domain.DevelopmentAccount) {
-    const mutationRunner = yield* MutationRunner;
+    const { runMutation } = yield* MutationRunner;
     const workos = yield* WorkOSApplication.WorkOSService;
 
     const { user: externalUser, outcome } =
@@ -26,7 +26,7 @@ export const createDevelopmentAccount = Effect.fn(
         emailVerified: true,
       });
 
-    yield* mutationRunner(refs.internal.users.upsertFromWorkOS, {
+    yield* runMutation(refs.internal.users.upsertFromWorkOS, {
       workosUser: externalUser,
     });
 

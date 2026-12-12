@@ -54,7 +54,7 @@
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
-    "convex-test": "0.0.56",
+    "convex-test": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:",
     "vite": "8.3.0",

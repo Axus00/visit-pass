@@ -1,0 +1,34 @@
+{
+  // Typechecks the fixture data and adapters against the backend's own
+  // projections: `pnpm exec tsc -p tools/effect-ui/tsconfig.json`. The tools
+  // folder has no node_modules, so packages resolve through the app's.
+  "extends": "../../tsconfig.bundler.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": [],
+    "paths": {
+      "@repo/backend/refs": [
+        "../../packages/backend/src/confect/_generated/refs.ts"
+      ],
+      "@repo/backend/shared/memberships": [
+        "../../packages/backend/src/confect/modules/memberships/domain/index.ts"
+      ],
+      "effect": ["../../apps/frontend/node_modules/effect/dist/index.d.ts"],
+      "effect/*": ["../../apps/frontend/node_modules/effect/dist/*.d.ts"],
+      "@confect/core": [
+        "../../apps/frontend/node_modules/@confect/core/dist/index.d.ts"
+      ],
+      "@confect/core/*": [
+        "../../apps/frontend/node_modules/@confect/core/dist/*.d.ts"
+      ],
+      "@confect/js": [
+        "../../apps/frontend/node_modules/@confect/js/dist/index.d.ts"
+      ],
+      "@workos-inc/authkit-js": [
+        "../../apps/frontend/node_modules/@workos-inc/authkit-js/dist/index.d.ts"
+      ]
+    }
+  },
+  "include": ["fixture/*.ts", "effect/*.ts"]
+}
