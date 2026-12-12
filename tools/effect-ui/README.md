@@ -2,6 +2,26 @@
 
 Run the Claude Workflow in [visit-pass-effect-ui.js](../../.claude/workflows/visit-pass-effect-ui.js) in the provisioned linked checkout on `feat/effect-ui-migration`. The original application is the tree at `2d6eda4f11468297fb8dd5004763d6c7e5a526c5`. The workflow creates the application-specific `scenarios.mjs` driver in its first phase and records the isolated fixture build and startup commands in `.cache/effect-ui/contract.md`. It must establish reproducibility before touching the application.
 
+## Fixture build
+
+The screenshots and flows run the real app, every view, style and hook, in a test-only Vite build. Only the two boundaries that leave the browser are replaced, WorkOS AuthKit and Confect, and both answer from the same typed demo data.
+
+- [fixture/protocol.ts](./fixture/protocol.ts) types what each boundary hands the UI, inferred from `@repo/backend/refs`.
+- [fixture/worlds.ts](./fixture/worlds.ts) holds the deterministic worlds: sessions, decoded query results, call outcomes and typed failures, with timestamps pinned to the capture clock and no profile pictures.
+- [fixture/runtime.ts](./fixture/runtime.ts) is the in-browser backend. It refuses any host but loopback, logs every boundary call and exposes `window.__visitPassFixture` (`calls`, `hold`, `release`, `failNext`, `pendingCount`) to the flow tests.
+- [react/](./react) maps that runtime onto `@workos-inc/authkit-react`, `convex/react` and `@confect/react`, and its `vite.config.mts` builds the unchanged original app only with `--mode fixture`, with inert public env values, into `.cache/effect-ui/react-fixture-dist`. The production build never imports anything under `tools/`. After the cutover an Effect UI adapter maps the same runtime onto the new services; scenarios, flows and worlds stay as they are.
+- [scenarios.mjs](./scenarios.mjs) drives each scene through roles, accessible names and visible Spanish text and asserts its state; [flows.test.mjs](./flows.test.mjs) covers inputs, keyboard, confirmations, pending states, typed failures, URLs and boundary calls.
+
+From the repo root, build and serve the original app's fixture build on `127.0.0.1:4317` (set `VISIT_PASS_FIXTURE_PORT` to move it), then check the fixture types and run the flows:
+
+```sh
+(cd apps/frontend && pnpm exec vite build --config ../../tools/effect-ui/react/vite.config.mts --mode fixture)
+(cd apps/frontend && pnpm exec vite preview --config ../../tools/effect-ui/react/vite.config.mts --mode fixture) &
+ORIGIN=http://127.0.0.1:4317
+pnpm exec tsc -p tools/effect-ui/tsconfig.json
+VISIT_PASS_FIXTURE_ORIGIN="$ORIGIN" node --test --test-concurrency=1 tools/effect-ui/flows.test.mjs
+```
+
 ## Capture contract
 
 Use Node 24.22.2, pnpm 12.5.1, the locked Playwright Chromium build and the same host fonts throughout. Install the browser with `pnpm exec playwright install chromium` if needed. The test-only service adapters must never become a production auth bypass. The driver exports `openScene(page, origin, scene)` and must exercise the rendered app with deterministic demo data, confirm the expected state and wait for any transitions. All cases come from [matrix.mjs](./matrix.mjs). Every case uses an isolated browser context with fixed time, locale, timezone and theme. Viewports are 1440 × 1000 and 390 × 844 CSS pixels.
@@ -25,3 +45,21 @@ node tools/effect-ui/capture.mjs after "$ORIGIN" &&
 ```
 
 Open `.cache/effect-ui/after-report/index.html` to compare full-size before, after, and highlighted differences. The machine-readable report is `results.json` in the same folder. A missing, malformed, resized or changed PNG fails verification. The comparator checks every RGBA channel. Never refresh a baseline from the candidate. Run the live WorkOS and Convex journeys separately from these controlled screenshots. No provider-hosted sign-in, credentials or real user data belong in the gallery.
+
+## Rebuild the original baseline
+
+After the migration the original app exists only in git. Rebuild its fixture build from the sealed fixture commit recorded in `.cache/effect-ui/contract.md`, in ignored scratch space, and check the fresh captures against the seal:
+
+```sh
+FIXTURE_COMMIT=<fixture commit from contract.md>
+SCRATCH=.cache/effect-ui/baseline-src
+rm -rf "$SCRATCH" && mkdir -p "$SCRATCH"
+git archive "$FIXTURE_COMMIT" | tar -x -C "$SCRATCH"
+(cd "$SCRATCH" && pnpm install --frozen-lockfile --offline)
+(cd "$SCRATCH/apps/frontend" && pnpm exec vite build --config ../../tools/effect-ui/react/vite.config.mts --mode fixture)
+(cd "$SCRATCH/apps/frontend" && VISIT_PASS_FIXTURE_PORT=4318 pnpm exec vite preview --config ../../tools/effect-ui/react/vite.config.mts --mode fixture) &
+(cd "$SCRATCH" && node tools/effect-ui/capture.mjs before http://127.0.0.1:4318)
+node tools/effect-ui/seal.mjs "$SCRATCH/.cache/effect-ui/before"
+```
+
+The scratch copy has no `.env.local`, and the fixture build needs none.

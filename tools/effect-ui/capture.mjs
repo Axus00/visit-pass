@@ -21,7 +21,10 @@ if (
   throw new Error('Baseline already sealed');
 const { openScene } = await import('./scenarios.mjs');
 await mkdir(directory, { recursive: true });
-const browser = await chromium.launch();
+// Partial raster re-rasters only the invalidated part of a tile, so antialiased
+// edges near an earlier repaint (a focus ring that moved on) depended on how
+// frames happened to coalesce. Full-tile raster makes every capture repeatable.
+const browser = await chromium.launch({ args: ['--disable-partial-raster'] });
 try {
   for (const item of matrix) {
     const { width, height, theme, file, scene } = item;
