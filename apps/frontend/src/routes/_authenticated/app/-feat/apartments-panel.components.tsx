@@ -177,6 +177,8 @@ export function ApartmentsPanel({
         title="Eliminar Apartamento"
         description="Un Apartamento que ya tuvo Membresías se desactiva en lugar de eliminarse, y deja de poder elegirse al invitar."
         onSubmit={() => {
+          // Ctrl/Cmd+Enter submits even while the button is disabled.
+          if (isBusy) return;
           if (Predicate.isNull(apartmentToRemove)) return;
 
           void removeApartment(apartmentToRemove);

@@ -108,6 +108,8 @@ export function MembershipsPanel({
         title="Revocar Membresía"
         description={`La Membresía de ${membershipToRevoke?.name ?? ''} se revoca de inmediato y no se puede deshacer. Volver a invitar a la persona crea una Membresía nueva.`}
         onSubmit={() => {
+          // Ctrl/Cmd+Enter submits even while the button is disabled.
+          if (isRevoking) return;
           if (Predicate.isNull(membershipToRevoke)) return;
 
           void revokeMembership(membershipToRevoke);

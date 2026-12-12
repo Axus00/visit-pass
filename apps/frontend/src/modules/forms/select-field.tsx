@@ -1,4 +1,4 @@
-import { type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 
 import { useFieldContext } from './form-context';
 import { getFieldErrorMessage } from './input-field';
