@@ -8,12 +8,16 @@ import type { Html } from 'effect/ui/html';
 
 import { Badge, Card, Icon, cn, icons, menuClasses, tw } from '@repo/ui';
 
+import { InitialsAvatar } from '#common/components/PageParts';
 import { BrandMark } from '#shell/components/Brand';
-import { UserAvatar } from '#shell/components/UserMenu';
 
 import { FAKE_SUPERADMIN, type StageMessage } from './model.ts';
 
 type H = Html.H<StageMessage>;
+
+/** A drawing of the avatar: the real one is a keyed kit component. */
+const StaticAvatar = (h: H) =>
+  InitialsAvatar(h, { initials: 'SG', class: tw`size-8 text-xs` });
 
 const BrowserFrame = (
   h: H,
@@ -46,7 +50,7 @@ const NavyBar = (h: H, subtitle?: string) =>
     )
     .children(
       BrandMark(h, { subtitle: subtitle ?? 'Control de acceso' }),
-      UserAvatar(h, FAKE_SUPERADMIN)
+      StaticAvatar(h)
     );
 
 const Option = (
@@ -203,7 +207,7 @@ export const EntryScreen = (h: H) =>
                   .children(
                     h.div
                       .class('flex flex-col items-end gap-2')
-                      .children(UserAvatar(h, FAKE_SUPERADMIN), StaticMenu(h))
+                      .children(StaticAvatar(h), StaticMenu(h))
                   )
               ),
             h.div
