@@ -89,13 +89,6 @@ const AppUnderTest = SessionHost.pipe(
   Component.provide([Router.Replace.layer])
 );
 
-const at = (url: string) =>
-  sessionLayer.pipe(
-    Layer.provideMerge(fakeConvexLayer),
-    Layer.provideMerge(Router.memory({ routes: AppRoute, url })),
-    Layer.provideMerge(TestHost.layer())
-  );
-
 const mount = HtmlPlay.make(AppUnderTest, Router.props(AppRoute));
 
 const tab = (name: string) => HtmlLocator.role('tab', { name });
@@ -103,7 +96,14 @@ const heading = (name: string) =>
   HtmlLocator.role('heading', { level: 1, name });
 const overview = Locator.text('Panel del Administrador');
 
-layer(at('/app'), { buildPerTest: true })('Workspace sections', (it) => {
+layer(
+  sessionLayer.pipe(
+    Layer.provideMerge(fakeConvexLayer),
+    Layer.provideMerge(Router.memory({ routes: AppRoute, url: '/app' })),
+    Layer.provideMerge(TestHost.layer())
+  ),
+  { buildPerTest: true }
+)('Workspace sections', (it) => {
   it.effect('gives each tab its own URL and shows only its section', () =>
     Effect.gen(function* () {
       yield* accessAs('administrator');
@@ -194,36 +194,63 @@ layer(at('/app'), { buildPerTest: true })('Workspace sections', (it) => {
   );
 });
 
-layer(at('/app/apartamentos'), { buildPerTest: true })(
-  'A section URL',
-  (it) => {
-    it.effect('opens that section for an Administrador', () =>
-      Effect.gen(function* () {
-        yield* accessAs('administrator');
-        const router = yield* Router.Router;
-        const play = yield* mount;
+layer(
+  sessionLayer.pipe(
+    Layer.provideMerge(fakeConvexLayer),
+    Layer.provideMerge(
+      Router.memory({ routes: AppRoute, url: '/app/apartamentos' })
+    ),
+    Layer.provideMerge(TestHost.layer())
+  ),
+  { buildPerTest: true }
+)('A section URL', (it) => {
+  it.effect('opens that section for an Administrador', () =>
+    Effect.gen(function* () {
+      yield* accessAs('administrator');
+      const router = yield* Router.Router;
+      const play = yield* mount;
 
-        yield* play.expect(heading('Apartamentos')).toExist();
-        yield* play
-          .expect(tab('Apartamentos'))
-          .toHaveAttribute('aria-selected', 'true');
-        assert.strictEqual(router.location().url, '/app/apartamentos');
-      })
-    );
+      yield* play.expect(heading('Apartamentos')).toExist();
+      yield* play
+        .expect(tab('Apartamentos'))
+        .toHaveAttribute('aria-selected', 'true');
+      assert.strictEqual(router.location().url, '/app/apartamentos');
+    })
+  );
 
-    it.effect('lands anyone else on Inicio, replacing the entry', () =>
-      Effect.gen(function* () {
-        yield* accessAs('resident');
-        const router = yield* Router.Router;
-        const play = yield* mount;
+  it.effect('lands anyone else on Inicio, replacing the entry', () =>
+    Effect.gen(function* () {
+      yield* accessAs('resident');
+      const router = yield* Router.Router;
+      const play = yield* mount;
 
-        yield* play
-          .expect(Locator.text('Residente · Torre 3 · Apto 501'))
-          .toExist();
-        assert.strictEqual(router.location().url, '/app');
-        assert.strictEqual(router.location().action, 'replace');
-        assert.strictEqual(router.location().index, 0);
-      })
-    );
-  }
-);
+      yield* play
+        .expect(Locator.text('Residente · Torre 3 · Apto 501'))
+        .toExist();
+      assert.strictEqual(router.location().url, '/app');
+      assert.strictEqual(router.location().action, 'replace');
+      assert.strictEqual(router.location().index, 0);
+    })
+  );
+
+  it.effect('lands a Usuario with no unit on Inicio, replacing the entry', () =>
+    Effect.gen(function* () {
+      const convex = yield* FakeConvex;
+      yield* convex.push(
+        'memberships:myAccess',
+        Result.succeed({
+          email: 'ana@example.org',
+          units: [],
+          pendingInvitations: [],
+        })
+      );
+      const router = yield* Router.Router;
+      const play = yield* mount;
+
+      yield* play.expect(Locator.text('Sin Unidades residenciales')).toExist();
+      assert.strictEqual(router.location().url, '/app');
+      assert.strictEqual(router.location().action, 'replace');
+      assert.strictEqual(router.location().index, 0);
+    })
+  );
+});

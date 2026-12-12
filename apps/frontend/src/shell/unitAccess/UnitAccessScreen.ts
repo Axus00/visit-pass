@@ -1,6 +1,7 @@
+import { AppNavigation } from '#routes';
 import { Predicate, Result, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Component, UiSchema, type View } from 'effect/ui';
+import { Command, Component, Router, UiSchema, type View } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 
 import { Id } from '@repo/backend/id';
@@ -62,6 +63,12 @@ export const UnitAccessScreenNoDeps = Html.component({
         ? Result.getOrNull($.queries.access.value)
         : null;
       if (Predicate.isNull(access)) return $.model;
+
+      // No unit, so no workspace can show a section past Inicio.
+      const isSectionUnavailable =
+        access.units.length === 0 && $.props.section !== 'home';
+      if (isSectionUnavailable)
+        return $.run(AppNavigation.AppHome.replace().pipe(Command.asNoop));
 
       const [onlyUnit] = access.units;
       const unitId = onlyUnit?.residentialUnit._id;
@@ -201,5 +208,5 @@ export const UnitAccessScreenNoDeps = Html.component({
 });
 
 export const UnitAccessScreen = UnitAccessScreenNoDeps.pipe(
-  Component.provide([MyAccess.layer, EnterUnit.layer])
+  Component.provide([MyAccess.layer, EnterUnit.layer, Router.Replace.layer])
 );
