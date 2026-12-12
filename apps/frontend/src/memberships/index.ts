@@ -18,7 +18,6 @@ import { MembershipsPanel } from './components/MembershipsPanel.ts';
 export { InviteMembershipDialog } from './components/InviteMembership.ts';
 export { MembershipsPanel } from './components/MembershipsPanel.ts';
 export { PendingInvitations } from './components/PendingInvitations.ts';
-export { minuteClock } from './domain/MinuteClock.ts';
 export { MembershipList } from './queries/MembershipList.ts';
 
 /** The Membresías panel and the invite dialog, for the workspace's contracts. */

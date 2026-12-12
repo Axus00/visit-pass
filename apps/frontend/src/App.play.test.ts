@@ -123,73 +123,52 @@ const atUrl = (url: string, options = { accessDefects: 0 }) =>
     Layer.provideMerge(TestHost.layer())
   );
 
-const probe = (name: string) => Locator.attr('data-probe', name);
+const syncing = Locator.text('Sincronizando tu cuenta…');
 
-layer(atUrl('/sandbox/foundation'), { buildPerTest: true })(
-  'App session scope',
-  (it) => {
-    it.effect(
-      'gives each user and Organization its own subscriptions and closes the old ones',
-      () =>
-        Effect.gen(function* () {
-          const harness = yield* Harness;
-          const play = yield* HtmlPlay.make(
-            AppUnderTest,
-            Router.props(AppRoute)
-          );
+layer(atUrl('/app'), { buildPerTest: true })('App session scope', (it) => {
+  it.effect(
+    'gives each user and Organization its own subscriptions and closes the old ones',
+    () =>
+      Effect.gen(function* () {
+        const harness = yield* Harness;
+        const play = yield* HtmlPlay.make(AppUnderTest, Router.props(AppRoute));
 
-          // Loading: the gate shows the spinner and opens nothing.
-          yield* play.expect(Locator.text('Preparando tu espacio')).toExist();
-          assert.deepStrictEqual(harness.open(), []);
+        // Loading: the gate shows the spinner and opens nothing.
+        yield* play.expect(Locator.text('Preparando tu espacio')).toExist();
+        assert.deepStrictEqual(harness.open(), []);
 
-          yield* harness.setSession(signedIn('user_ana', 'org_a'));
-          yield* play.expect(probe('access')).toHaveText('syncing');
-          yield* play.expect(probe('apartments')).toHaveText('apartments:0');
-          assert.deepStrictEqual(harness.open(), [
-            'apartments:list#2',
-            'memberships:myAccess#1',
-          ]);
+        yield* harness.setSession(signedIn('user_ana', 'org_a'));
+        yield* play.expect(syncing).toExist();
+        assert.deepStrictEqual(harness.open(), ['memberships:myAccess#1']);
 
-          // An Organization switch replaces both subscriptions.
-          yield* harness.setSession(signedIn('user_ana', 'org_b'));
-          yield* play
-            .expect(probe('session-key'))
-            .toHaveText('session-key:user_ana:org_b');
-          assert.isFalse(harness.open().some((id) => id.endsWith('#1')));
-          assert.isFalse(harness.open().some((id) => id.endsWith('#2')));
-          assert.strictEqual(harness.open().length, 2);
+        // An Organization switch replaces the subscription.
+        yield* harness.setSession(signedIn('user_ana', 'org_b'));
+        yield* play.expect(syncing).toExist();
+        assert.deepStrictEqual(harness.opened(), [
+          'memberships:myAccess#1',
+          'memberships:myAccess#2',
+        ]);
+        assert.deepStrictEqual(harness.open(), ['memberships:myAccess#2']);
 
-          // Another user starts from an empty cache too.
-          yield* harness.setSession(signedIn('user_bob', null));
-          yield* play
-            .expect(probe('session-key'))
-            .toHaveText('session-key:user_bob:');
-          yield* play
-            .expect(probe('apartments'))
-            .toHaveText('apartments:disabled');
-          assert.deepStrictEqual(
-            harness.open().map((id) => id.split('#')[0]),
-            ['memberships:myAccess']
-          );
+        // Another user starts from an empty cache too.
+        yield* harness.setSession(signedIn('user_bob', null));
+        yield* play.expect(syncing).toExist();
+        assert.deepStrictEqual(harness.open(), ['memberships:myAccess#3']);
 
-          // Signing out closes every subscription and leaves for /signin.
-          yield* harness.setSession({
-            workos: WorkOSState.SignedOut(),
-            convexAuthenticated: false,
-          });
-          yield* play
-            .expect(Locator.text('Te estamos llevando al inicio de sesión'))
-            .toExist();
-          assert.deepStrictEqual(harness.open(), []);
-          const router = yield* Router.Router;
-          assert.strictEqual(
-            router.location().url,
-            '/signin?returnTo=%2Fsandbox%2Ffoundation'
-          );
-        })
-    );
-  }
-);
+        // Signing out closes every subscription and leaves for /signin.
+        yield* harness.setSession({
+          workos: WorkOSState.SignedOut(),
+          convexAuthenticated: false,
+        });
+        yield* play
+          .expect(Locator.text('Te estamos llevando al inicio de sesión'))
+          .toExist();
+        assert.deepStrictEqual(harness.open(), []);
+        const router = yield* Router.Router;
+        assert.strictEqual(router.location().url, '/signin?returnTo=%2Fapp');
+      })
+  );
+});
 
 layer(atUrl('/app'), { buildPerTest: true })('App gate', (it) => {
   it.effect(
@@ -212,7 +191,7 @@ layer(atUrl('/app'), { buildPerTest: true })('App gate', (it) => {
   );
 });
 
-layer(atUrl('/sandbox/foundation', { accessDefects: 1 }), {
+layer(atUrl('/app', { accessDefects: 1 }), {
   buildPerTest: true,
 })('Route error', (it) => {
   it.effect(
@@ -228,7 +207,7 @@ layer(atUrl('/sandbox/foundation', { accessDefects: 1 }), {
         yield* play
           .expect(HtmlLocator.role('heading', { name: 'Algo salió mal' }))
           .toExist();
-        yield* play.expect(probe('access')).toBeAbsent();
+        yield* play.expect(syncing).toBeAbsent();
         assert.deepStrictEqual(harness.opened(), ['memberships:myAccess#1']);
         assert.deepStrictEqual(harness.open(), []);
 
@@ -236,7 +215,7 @@ layer(atUrl('/sandbox/foundation', { accessDefects: 1 }), {
         yield* play.click(
           HtmlLocator.role('button', { name: 'Intentar de nuevo' })
         );
-        yield* play.expect(probe('access')).toHaveText('syncing');
+        yield* play.expect(syncing).toExist();
         yield* play
           .expect(HtmlLocator.role('heading', { name: 'Algo salió mal' }))
           .toBeAbsent();

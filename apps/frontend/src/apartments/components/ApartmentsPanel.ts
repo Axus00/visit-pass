@@ -28,9 +28,9 @@ import {
   menuClasses,
 } from '@repo/ui';
 
-import { failureToast, showToast } from '#memberships/commands/Toasts';
-import { FormDialog } from '#memberships/components/FormDialog';
-import { EmptyState, PageHeader } from '#memberships/components/PageParts';
+import { failureToast, showToast } from '#common/commands/Toasts';
+import { FormDialog } from '#common/components/FormDialog';
+import { EmptyState, PageHeader } from '#common/components/PageParts';
 import {
   type Apartment,
   type MembershipSummary,
@@ -38,7 +38,7 @@ import {
   formatApartmentRemoval,
   formatGroupingWord,
   formatUnitAccessError,
-} from '#memberships/domain/UnitAccess';
+} from '#domain/UnitAccess';
 import { MembershipList } from '#memberships/queries/MembershipList';
 import * as Confect from '#session/services/Confect';
 

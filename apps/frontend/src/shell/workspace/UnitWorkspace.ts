@@ -20,12 +20,12 @@ import {
 } from '@repo/ui';
 
 import { SessionUser } from '#domain/Session';
-import { PendingInvitations } from '#memberships/components/PendingInvitations';
 import {
   type AccessibleUnit,
   formatRole,
   formatRoleWithApartment,
-} from '#memberships/domain/UnitAccess';
+} from '#domain/UnitAccess';
+import { PendingInvitations } from '#memberships/components/PendingInvitations';
 
 import { BrandMark } from '../components/Brand.ts';
 import { RouteErrorScreen } from '../components/RouteErrorScreen.ts';

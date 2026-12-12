@@ -13,19 +13,18 @@ import * as MembershipsShared from '@repo/backend/shared/memberships';
 import * as ResidentialUnitsShared from '@repo/backend/shared/residentialUnits';
 import { Button } from '@repo/ui';
 
-import * as Confect from '#session/services/Confect';
-
-import { failureToast, showToast } from '../commands/Toasts.ts';
+import { failureToast, showToast } from '#common/commands/Toasts';
+import { FormDialog } from '#common/components/FormDialog';
+import { InputField } from '#common/components/InputField';
+import { OptionSelect } from '#common/components/OptionSelect';
 import {
   type Apartment,
   OCCUPANCY_TYPE_OPTIONS,
   ROLE_OPTIONS,
   type Role,
   formatApartmentLabel,
-} from '../domain/UnitAccess.ts';
-import { FormDialog } from './FormDialog.ts';
-import { InputField } from './InputField.ts';
-import { OptionSelect } from './OptionSelect.ts';
+} from '#domain/UnitAccess';
+import * as Confect from '#session/services/Confect';
 
 const Rule = Validation.Rule;
 
@@ -150,9 +149,10 @@ const activeApartments = (apartments: ReadonlyArray<Apartment>) =>
   );
 
 /**
- * The "Invitar persona" dialog, the React `InviteMembershipDialog`, open from
- * the moment it is drawn: the parent draws it while it should show and drops
- * it on `Closed`, which also discards its values. A Membresía pendiente takes
+ * The "Invitar persona" dialog, the React `InviteMembershipDialog`. It shows
+ * while `open` is true and plays its exit when `open` turns false; the parent
+ * sets `open` back to false on `Closed`. Closing discards its values, as the
+ * React form's reset did. A Membresía pendiente takes
  * a Correo, a Nombre and a Rol; only a Residente also takes one of the active
  * `apartments` and a Tipo de ocupación. An invalid submit makes no call.
  * While the invite runs, Invitar and Cancelar are disabled and Ctrl+Enter does
@@ -162,6 +162,7 @@ const activeApartments = (apartments: ReadonlyArray<Apartment>) =>
 export const InviteMembershipDialogNoDeps = Html.component({
   name: 'InviteMembershipDialog',
   props: Schema.Struct({
+    open: Schema.Boolean,
     apartments: Schema.Array(ApartmentsShared.ApartmentsDocSchema),
     groupingWord: ResidentialUnitsShared.GroupingWord,
     mobile: Schema.Boolean,
@@ -176,7 +177,9 @@ export const InviteMembershipDialogNoDeps = Html.component({
   init: () => ({ pending: false, form: emptyForm() }),
   update: {
     RequestedCloseInviteDialog: ($) =>
-      $.emit(InviteMembershipDialogEvents.Closed()),
+      $.evolve({ form: emptyForm() }).emit(
+        InviteMembershipDialogEvents.Closed()
+      ),
     ChangedTextField: ($, { name, value }) =>
       $.evolve({ form: InviteForm.change(name, value) }),
     PickedRole: ($, { value }) =>
@@ -216,7 +219,9 @@ export const InviteMembershipDialogNoDeps = Html.component({
       );
     },
     SucceededInvite: ($) =>
-      $.evolve({ pending: false }).emit(InviteMembershipDialogEvents.Closed()),
+      $.evolve({ pending: false, form: emptyForm() }).emit(
+        InviteMembershipDialogEvents.Closed()
+      ),
     FailedInvite: ($) => $.evolve({ pending: false }),
   },
   view: (h, model) => {
@@ -234,7 +239,7 @@ export const InviteMembershipDialogNoDeps = Html.component({
 
     return FormDialog(h, {
       key: 'invite',
-      open: true,
+      open: h.props.open,
       mobile: h.props.mobile,
       title: 'Invitar persona',
       description:

@@ -17,10 +17,10 @@ import {
   icons,
 } from '@repo/ui';
 
-import { failureToast, showToast } from '#memberships/commands/Toasts';
-import { OptionSelect } from '#memberships/components/OptionSelect';
-import { PageHeader } from '#memberships/components/PageParts';
-import { formatGroupingWord } from '#memberships/domain/UnitAccess';
+import { failureToast, showToast } from '#common/commands/Toasts';
+import { OptionSelect } from '#common/components/OptionSelect';
+import { PageHeader } from '#common/components/PageParts';
+import { formatGroupingWord } from '#domain/UnitAccess';
 import * as Confect from '#session/services/Confect';
 
 /** The option of a unit whose Apartamentos have no Agrupación. */

@@ -51,6 +51,8 @@ Open `.cache/effect-ui/after-report/index.html` to compare full-size before, aft
 
 After the migration the original app exists only in git. Rebuild its fixture build from the sealed fixture commit recorded in `.cache/effect-ui/contract.md`, in ignored scratch space, and check the fresh captures against the seal:
 
+Every `tools/effect-ui/react/` path below is inside `$SCRATCH`, the archive of that commit, which still has the React app and its adapters; this checkout no longer does.
+
 ```sh
 FIXTURE_COMMIT=<fixture commit from contract.md>
 SCRATCH=.cache/effect-ui/baseline-src

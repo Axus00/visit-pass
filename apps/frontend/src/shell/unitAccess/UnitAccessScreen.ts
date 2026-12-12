@@ -9,13 +9,13 @@ import { Id } from '@repo/backend/id';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
 import { Icon, Skeleton, icons } from '@repo/ui';
 
+import { EmptyState } from '#common/components/PageParts';
 import { SessionUser } from '#domain/Session';
-import { EmptyState } from '#memberships/components/PageParts';
-import { PendingInvitations } from '#memberships/components/PendingInvitations';
 import {
   type MyAccess as MyAccessValue,
   formatUnitAccessError,
-} from '#memberships/domain/UnitAccess';
+} from '#domain/UnitAccess';
+import { PendingInvitations } from '#memberships/components/PendingInvitations';
 import { MyAccess } from '#memberships/queries/MyAccess';
 
 import { UnitWorkspace } from '../workspace/UnitWorkspace.ts';

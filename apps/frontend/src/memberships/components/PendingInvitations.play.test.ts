@@ -1,6 +1,7 @@
 import { assert, layer } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
+import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
 import { TestClock } from 'effect/testing';
 import { Component } from 'effect/ui';
@@ -9,7 +10,8 @@ import { Locator, TestHost } from 'effect/ui/testing';
 
 import * as MembershipsShared from '@repo/backend/shared/memberships';
 
-import { FakeConvex, fakeConvexLayer } from '../testing/FakeConvex.ts';
+import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
+
 import {
   AcceptInvitation,
   PendingInvitationsNoDeps,
@@ -24,13 +26,15 @@ const invitation = (
   unit: string,
   invitationExpiresAt: number
 ): MembershipsShared.PendingInvitation =>
-  Schema.decodeUnknownSync(MembershipsShared.PendingInvitation)({
-    _id: id,
-    role: 'resident',
-    apartment: { grouping: '3', number: '501' },
-    residentialUnit: { name: unit, groupingWord: 'torre' },
-    invitationExpiresAt,
-  });
+  Result.getOrThrow(
+    Schema.decodeUnknownResult(MembershipsShared.PendingInvitation)({
+      _id: id,
+      role: 'resident',
+      apartment: { grouping: '3', number: '501' },
+      residentialUnit: { name: unit, groupingWord: 'torre' },
+      invitationExpiresAt,
+    })
+  );
 
 const PendingInvitationsTest = PendingInvitationsNoDeps.pipe(
   Component.provide(

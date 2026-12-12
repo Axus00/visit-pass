@@ -1,7 +1,7 @@
 /**
  * The shell's brand mark and the account avatar: view functions with the
  * React `BrandMark` and `Avatar` markup. The `/app` page parts (title block,
- * metric tiles, empty states) are `#memberships/components/PageParts`.
+ * metric tiles, empty states) are `#common/components/PageParts`.
  */
 import * as Predicate from 'effect/Predicate';
 import type { Html } from 'effect/ui/html';

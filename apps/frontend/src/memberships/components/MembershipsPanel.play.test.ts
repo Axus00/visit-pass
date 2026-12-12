@@ -12,9 +12,9 @@ import { afterEach, vi } from 'vitest';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
 
 import { ApartmentList } from '#apartments/queries/ApartmentList';
+import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
 
 import { MembershipList } from '../queries/MembershipList.ts';
-import { FakeConvex, fakeConvexLayer } from '../testing/FakeConvex.ts';
 import { InviteMembershipCall } from './InviteMembership.ts';
 import {
   CopyAppLink,
@@ -30,16 +30,18 @@ const NOW = Date.UTC(2026, 0, 15);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const summary = (fields: Record<string, unknown>) =>
-  Schema.decodeUnknownSync(MembershipsShared.MembershipSummary)({
-    role: 'gatekeeper',
-    status: 'pending',
-    email: `${String(fields['name']).toLowerCase()}@example.org`,
-    apartment: null,
-    invitedAt: NOW - DAY_MS,
-    invitationExpiresAt: NOW + DAY_MS,
-    invitationDelivery: 'skipped',
-    ...fields,
-  });
+  Result.getOrThrow(
+    Schema.decodeUnknownResult(MembershipsShared.MembershipSummary)({
+      role: 'gatekeeper',
+      status: 'pending',
+      email: `${String(fields['name']).toLowerCase()}@example.org`,
+      apartment: null,
+      invitedAt: NOW - DAY_MS,
+      invitationExpiresAt: NOW + DAY_MS,
+      invitationDelivery: 'skipped',
+      ...fields,
+    })
+  );
 
 const rosa = summary({ _id: 'm_rosa', name: 'Rosa', invitedAt: NOW - 1 });
 const ana = summary({

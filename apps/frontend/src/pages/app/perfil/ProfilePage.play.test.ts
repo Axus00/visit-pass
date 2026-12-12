@@ -8,8 +8,8 @@ import { Component, Router } from 'effect/ui';
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing';
 import { Locator, TestHost } from 'effect/ui/testing';
 
+import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
 import { initialSessionState } from '#domain/Session';
-import { FakeConvex, fakeConvexLayer } from '#memberships/testing/FakeConvex';
 import { Session } from '#session/services/Session';
 import { Theme } from '#shell/theme/Theme';
 

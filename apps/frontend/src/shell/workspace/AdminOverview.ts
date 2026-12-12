@@ -25,14 +25,14 @@ import {
   InitialsAvatar,
   PageHeader,
   StatCard,
-} from '#memberships/components/PageParts';
-import { minuteClock } from '#memberships/domain/MinuteClock';
+} from '#common/components/PageParts';
+import { minuteClock } from '#common/subscriptions/MinuteClock';
 import {
   formatApartmentLabel,
   formatRoleWithApartment,
   formatUnitAccessError,
   initialsOf,
-} from '#memberships/domain/UnitAccess';
+} from '#domain/UnitAccess';
 import { MembershipList } from '#memberships/queries/MembershipList';
 
 import {
@@ -267,7 +267,13 @@ export const AdminOverviewNoDeps = Html.component({
       model.dialog === 'invite'
         ? InviteMembershipDialogFeature.render(h, {
             key: 'invite',
-            props: { apartments: apartmentRows, groupingWord, mobile },
+            // Drawn only while chosen, as React's was, so it opens at once.
+            props: {
+              open: true,
+              apartments: apartmentRows,
+              groupingWord,
+              mobile,
+            },
             onEmit: { Closed: () => AdminOverviewMessage.ClosedDialog() },
             fallback: () => h.text(''),
           })

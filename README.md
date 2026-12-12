@@ -2,13 +2,13 @@
 
 A pnpm + Turborepo monorepo for shipping a typed full-stack app quickly, laid out so several coding agents can work in parallel git worktrees without stepping on each other.
 
-| Layer    | Stack                                                                                           |
-| -------- | ----------------------------------------------------------------------------------------------- |
-| Backend  | Convex 1.46, Confect 10 (next), Effect 4 (rc), `@convex-dev/workflow`, `@convex-dev/workos-authkit` |
+| Layer    | Stack                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| Backend  | Convex 1.51, Confect 11, Effect 4.2, `@convex-dev/workflow`, `@convex-dev/workos-authkit`              |
 | Frontend | Vite 8, `effect/ui` + `effect/ui/html` (no React), `effect/ui/kit` widgets, `@confect/js` live queries |
-| Auth     | WorkOS AuthKit (hosted sign-in, webhook-synced users)                                          |
-| UI       | Tailwind CSS 4, shadcn `base-vega` classes on `effect/ui/kit`, Sonner's toast styles, lucide    |
-| Tooling  | TypeScript 6 + `tsgo` 7, oxlint (type-aware, `@effect/tsgo` preset), Prettier, Vitest 5         |
+| Auth     | WorkOS AuthKit (hosted sign-in, webhook-synced users)                                                  |
+| UI       | Tailwind CSS 4, shadcn `base-vega` classes on `effect/ui/kit`, Sonner's toast styles, lucide           |
+| Tooling  | TypeScript 6 + `tsgo` 7, oxlint (type-aware, `@effect/tsgo` preset), Prettier, Vitest 5                |
 
 Versions are pinned in `pnpm-workspace.yaml` catalogs.
 
@@ -64,10 +64,10 @@ docs/                     agent standards, ADRs, PR preview guide
 
 ## Everyday commands
 
-| Command                                 | What it does                                                   |
-| --------------------------------------- | -------------------------------------------------------------- |
-| `pnpm dev` / `pnpm dev:agent`           | Frontend, Convex dev server, and Confect codegen watcher       |
-| `pnpm feedback`                         | Format check, type-aware lint, typecheck                       |
-| `pnpm test:run:all`                     | Every Vitest suite (backend tests run on `convex-test`)        |
-| `pnpm confect:codegen`                  | Regenerate Confect refs after editing specs or tables          |
-| `pnpm format:write:all` / `pnpm lint:fix` | Autofix                                                      |
+| Command                                   | What it does                                             |
+| ----------------------------------------- | -------------------------------------------------------- |
+| `pnpm dev` / `pnpm dev:agent`             | Frontend, Convex dev server, and Confect codegen watcher |
+| `pnpm feedback`                           | Format check, type-aware lint, typecheck                 |
+| `pnpm test:run:all`                       | Every Vitest suite (backend tests run on `convex-test`)  |
+| `pnpm confect:codegen`                    | Regenerate Confect refs after editing specs or tables    |
+| `pnpm format:write:all` / `pnpm lint:fix` | Autofix                                                  |

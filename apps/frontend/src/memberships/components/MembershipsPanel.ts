@@ -16,20 +16,20 @@ import * as ResidentialUnitsShared from '@repo/backend/shared/residentialUnits';
 import { Button, Card, Icon, Skeleton, cn, icons, tabsClasses } from '@repo/ui';
 
 import { ApartmentList } from '#apartments/queries/ApartmentList';
-import * as Confect from '#session/services/Confect';
-
-import { failureToast, showToast } from '../commands/Toasts.ts';
-import { minuteClock } from '../domain/MinuteClock.ts';
+import { failureToast, showToast } from '#common/commands/Toasts';
+import { FormDialog } from '#common/components/FormDialog';
+import { OptionSelect } from '#common/components/OptionSelect';
+import { EmptyState, PageHeader } from '#common/components/PageParts';
+import { minuteClock } from '#common/subscriptions/MinuteClock';
 import {
   type MembershipSummary,
   formatUnitAccessError,
-} from '../domain/UnitAccess.ts';
+} from '#domain/UnitAccess';
+import * as Confect from '#session/services/Confect';
+
 import { MembershipList } from '../queries/MembershipList.ts';
-import { FormDialog } from './FormDialog.ts';
 import { InviteMembershipDialog } from './InviteMembership.ts';
 import { MembershipListItem } from './MembershipListItem.ts';
-import { OptionSelect } from './OptionSelect.ts';
-import { EmptyState, PageHeader } from './PageParts.ts';
 
 const MembershipId = Id('memberships');
 
@@ -373,15 +373,19 @@ export const MembershipsPanelNoDeps = Html.component({
           )
         ),
       list,
-      model.inviteOpen
-        ? InviteMembershipDialog(h, {
-            key: 'invite',
-            props: { apartments: apartmentRows, groupingWord, mobile },
-            onEmit: {
-              Closed: () => MembershipsPanelMessage.ClosedInviteDialog(),
-            },
-          })
-        : null,
+      // Always drawn, as React's was, so closing plays the dialog's exit.
+      InviteMembershipDialog(h, {
+        key: 'invite',
+        props: {
+          open: model.inviteOpen,
+          apartments: apartmentRows,
+          groupingWord,
+          mobile,
+        },
+        onEmit: {
+          Closed: () => MembershipsPanelMessage.ClosedInviteDialog(),
+        },
+      }),
       FormDialog(h, {
         key: 'removal',
         open: Predicate.isNotNull(removal),

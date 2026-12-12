@@ -13,9 +13,9 @@ import * as MembershipsShared from '@repo/backend/shared/memberships';
 import * as ResidentialUnitsShared from '@repo/backend/shared/residentialUnits';
 import { Badge, Button, Icon, cn, icons } from '@repo/ui';
 
-import * as Confect from '#session/services/Confect';
-
-import { failureToast, showToast } from '../commands/Toasts.ts';
+import { failureToast, showToast } from '#common/commands/Toasts';
+import { OptionSelect } from '#common/components/OptionSelect';
+import { InitialsAvatar } from '#common/components/PageParts';
 import {
   OCCUPANCY_TYPE_OPTIONS,
   formatApartmentLabel,
@@ -26,9 +26,8 @@ import {
   formatRole,
   initialsOf,
   isInvitationExpired,
-} from '../domain/UnitAccess.ts';
-import { OptionSelect } from './OptionSelect.ts';
-import { InitialsAvatar } from './PageParts.ts';
+} from '#domain/UnitAccess';
+import * as Confect from '#session/services/Confect';
 
 const MembershipId = Id('memberships');
 

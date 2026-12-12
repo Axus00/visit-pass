@@ -13,9 +13,9 @@ import { Locator, TestHost } from 'effect/ui/testing';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
 
 import { ApartmentsFeaturesLive } from '#apartments/index';
+import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
 import { initialSessionState } from '#domain/Session';
 import { MembershipsFeaturesLive } from '#memberships/index';
-import { FakeConvex, fakeConvexLayer } from '#memberships/testing/FakeConvex';
 import { Session } from '#session/services/Session';
 
 import { Theme } from '../theme/Theme.ts';
@@ -370,6 +370,33 @@ layer(testLayer, { buildPerTest: true })('UnitAccessScreen', (it) => {
           .expect(HtmlLocator.role('tab', { name: 'Inicio' }))
           .toHaveAttribute('aria-selected', 'true');
       })
+  );
+
+  it.effect('presents only the chosen section', () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      const convex = yield* FakeConvex;
+      yield* convex.push(
+        'memberships:myAccess',
+        Result.succeed(access({ units: [unit('Altos', ['administrator'])] }))
+      );
+      yield* convex.push('memberships:list', Result.succeed([]));
+      yield* convex.push('apartments:list', Result.succeed([]));
+      const play = yield* mount('org_Altos');
+      const panel = HtmlLocator.role('tabpanel');
+      const heading = (name: string) =>
+        HtmlLocator.role('heading', { level: 1, name });
+
+      const overview = Locator.text('Panel del Administrador');
+
+      yield* play.expect(panel).toHaveCount(1);
+      yield* play.expect(overview).toExist();
+
+      // jsdom never ends the leaving panel's exit; a browser ends it on the
+      // next frame, and `data-ending-style:hidden` hides it until then.
+      yield* play.click(membershipsTab);
+      yield* play.expect(heading('Membresías')).toExist();
+    })
   );
 
   it.effect(

@@ -10,7 +10,8 @@ import { Command, Route, Router } from 'effect/ui';
  *
  * - `SignOut`, `AppHome` and `Profile` need a session: the root sends an
  *   anonymous visitor to `/signin?returnTo=<this URL>`.
- * - The sandbox routes exist only in development; production sends them to `/`.
+ * - `/sandbox/default-error` exists only in development; production sends it
+ *   to `/`.
  */
 export const AppRoute = Route.union({
   Landing: Route.make('/'),
@@ -31,7 +32,6 @@ export const AppRoute = Route.union({
   AppHome: Route.make('/app'),
   Profile: Route.make('/app/perfil'),
   SandboxDefaultError: Route.make('/sandbox/default-error'),
-  SandboxFoundation: Route.make('/sandbox/foundation'),
   NotFound: Route.make('/*'),
 });
 export type AppRoute = typeof AppRoute.Type;

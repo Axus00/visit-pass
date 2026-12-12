@@ -12,15 +12,14 @@ import refs from '@repo/backend/refs';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
 import { Badge, Button, Card, Icon, icons } from '@repo/ui';
 
-import * as Confect from '#session/services/Confect';
-
-import { failureToast, showToast } from '../commands/Toasts.ts';
-import { minuteClock } from '../domain/MinuteClock.ts';
+import { failureToast, showToast } from '#common/commands/Toasts';
+import { minuteClock } from '#common/subscriptions/MinuteClock';
 import {
   type PendingInvitation,
   formatRoleWithApartment,
   isInvitationExpired,
-} from '../domain/UnitAccess.ts';
+} from '#domain/UnitAccess';
+import * as Confect from '#session/services/Confect';
 
 const MembershipId = Id('memberships');
 

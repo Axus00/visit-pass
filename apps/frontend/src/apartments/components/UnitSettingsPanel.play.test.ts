@@ -7,7 +7,7 @@ import { Locator, Play, TestHost } from 'effect/ui/testing';
 
 import * as MembershipsShared from '@repo/backend/shared/memberships';
 
-import { FakeConvex, fakeConvexLayer } from '#memberships/testing/FakeConvex';
+import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
 
 import {
   UnitSettingsPanelNoDeps,

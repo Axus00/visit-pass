@@ -14,13 +14,10 @@ import * as ApartmentsShared from '@repo/backend/shared/apartments';
 import * as ResidentialUnitsShared from '@repo/backend/shared/residentialUnits';
 import { Button } from '@repo/ui';
 
-import { failureToast, showToast } from '#memberships/commands/Toasts';
-import { FormDialog } from '#memberships/components/FormDialog';
-import { InputField } from '#memberships/components/InputField';
-import {
-  type GroupingWord,
-  formatGroupingWord,
-} from '#memberships/domain/UnitAccess';
+import { failureToast, showToast } from '#common/commands/Toasts';
+import { FormDialog } from '#common/components/FormDialog';
+import { InputField } from '#common/components/InputField';
+import { type GroupingWord, formatGroupingWord } from '#domain/UnitAccess';
 import * as Confect from '#session/services/Confect';
 
 const Rule = Validation.Rule;

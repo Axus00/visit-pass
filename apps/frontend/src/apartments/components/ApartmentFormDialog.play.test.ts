@@ -4,7 +4,7 @@ import * as Layer from 'effect/Layer';
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing';
 import { Locator, TestHost } from 'effect/ui/testing';
 
-import { FakeConvex, fakeConvexLayer } from '#memberships/testing/FakeConvex';
+import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
 
 import { NewApartmentDialog } from './ApartmentFormDialog.ts';
 

@@ -9,8 +9,8 @@ import { Toaster } from 'effect/ui/kit';
 import { Id } from '@repo/backend/id';
 import refs from '@repo/backend/refs';
 
-import { showToast } from '#memberships/commands/Toasts';
-import { formatUnitAccessError } from '#memberships/domain/UnitAccess';
+import { showToast } from '#common/commands/Toasts';
+import { formatUnitAccessError } from '#domain/UnitAccess';
 import * as Confect from '#session/services/Confect';
 import { Session } from '#session/services/Session';
 

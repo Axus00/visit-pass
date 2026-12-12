@@ -1,6 +1,8 @@
+import { WebSocketClient } from '@confect/js';
 import { assert, layer } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
+import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
 import { Component } from 'effect/ui';
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing';
@@ -9,20 +11,24 @@ import { Locator, Play, TestHost } from 'effect/ui/testing';
 import * as ApartmentsShared from '@repo/backend/shared/apartments';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
 
-import { FakeConvex, fakeConvexLayer } from '../testing/FakeConvex.ts';
+import { CALL_FAILED_MESSAGE } from '#common/commands/Toasts';
+import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
+
 import {
   InviteMembershipCall,
   InviteMembershipDialogNoDeps,
 } from './InviteMembership.ts';
 
 const apartment = (id: string, grouping: string, number: string) =>
-  Schema.decodeUnknownSync(ApartmentsShared.ApartmentsDocSchema)({
-    _id: id,
-    _creationTime: 0,
-    residentialUnitId: 'unit_almendros',
-    grouping,
-    number,
-  });
+  Result.getOrThrow(
+    Schema.decodeUnknownResult(ApartmentsShared.ApartmentsDocSchema)({
+      _id: id,
+      _creationTime: 0,
+      residentialUnitId: 'unit_almendros',
+      grouping,
+      number,
+    })
+  );
 
 const apartments = [
   apartment('a_t1_101', '1', '101'),
@@ -58,6 +64,7 @@ const pick = (
 
 const openDialog = Effect.gen(function* () {
   const play = yield* HtmlPlay.make(InviteMembershipDialogTest, {
+    open: true,
     apartments,
     groupingWord: 'torre',
     mobile: false,
@@ -119,6 +126,9 @@ layer(testLayer, { buildPerTest: true })('InviteMembership', (it) => {
           convex.toasts().map(({ type, title }) => ({ type, title })),
           [{ type: 'success', title: 'Invitaste a Martina López.' }]
         );
+        // The values are discarded, so the next opening starts empty.
+        yield* play.expect(email).toHaveValue('');
+        yield* play.expect(name).toHaveValue('');
       })
   );
 
@@ -191,6 +201,35 @@ layer(testLayer, { buildPerTest: true })('InviteMembership', (it) => {
                 'Ese correo ya tiene una Membresía pendiente o activa con ese Rol y Apartamento.',
             },
           ]
+        );
+      })
+  );
+
+  it.effect(
+    'keeps the dialog and says to try again when the call fails untyped',
+    () =>
+      Effect.gen(function* () {
+        const convex = yield* FakeConvex;
+        convex.answer(
+          'memberships:invite',
+          Effect.fail(
+            new WebSocketClient.WebSocketClientError({
+              cause: new Error('connection lost'),
+            })
+          )
+        );
+        const play = yield* openDialog;
+
+        yield* play.type(email, 'jorge@example.org');
+        yield* play.type(name, 'Jorge Ruiz');
+        yield* pick(play, 'Rol', 'Portero');
+        yield* play.click(submit);
+        yield* play.expect(submit).toBeDisabled(false);
+        yield* play.expect(email).toHaveValue('jorge@example.org');
+        assert.deepStrictEqual(play.root.emitted, []);
+        assert.deepStrictEqual(
+          convex.toasts().map(({ type, title }) => ({ type, title })),
+          [{ type: 'error', title: CALL_FAILED_MESSAGE }]
         );
       })
   );

@@ -24,12 +24,9 @@ import {
   toggleVariants,
 } from '@repo/ui';
 
+import { PageHeader } from '#common/components/PageParts';
 import { SessionUser } from '#domain/Session';
-import { PageHeader } from '#memberships/components/PageParts';
-import {
-  formatUnitAccessError,
-  initialsOf,
-} from '#memberships/domain/UnitAccess';
+import { formatUnitAccessError, initialsOf } from '#domain/UnitAccess';
 import { MyAccess } from '#memberships/queries/MyAccess';
 import { Avatar, BrandMark } from '#shell/components/Brand';
 import { userDisplayName } from '#shell/components/UserMenu';

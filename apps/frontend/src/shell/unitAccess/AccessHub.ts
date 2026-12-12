@@ -4,8 +4,8 @@ import type { Html } from 'effect/ui/html';
 
 import { Button, Card, Icon, type Icon as IconShape, icons } from '@repo/ui';
 
+import { PageHeader } from '#common/components/PageParts';
 import type { SessionUser } from '#domain/Session';
-import { PageHeader } from '#memberships/components/PageParts';
 import {
   type AccessibleUnit,
   type ResidentialUnitId,
@@ -13,7 +13,7 @@ import {
   formatApartmentLabel,
   formatRole,
   formatRoleWithApartment,
-} from '#memberships/domain/UnitAccess';
+} from '#domain/UnitAccess';
 
 import { BrandMark } from '../components/Brand.ts';
 import { UserAvatarMenu } from '../components/UserMenu.ts';

@@ -57,11 +57,12 @@ export class UnitSettingsPanelFeature extends Feature.Service<UnitSettingsPanelF
   }
 ) {}
 
-/** "Invitar persona", open from the moment it is drawn. */
+/** "Invitar persona", shown while `open`; it plays its exit when `open` turns false. */
 export class InviteMembershipDialogFeature extends Feature.Service<InviteMembershipDialogFeature>()(
   'InviteMembershipDialog',
   {
     props: Schema.Struct({
+      open: Schema.Boolean,
       apartments: Schema.Array(ApartmentsShared.ApartmentsDocSchema),
       groupingWord: ResidentialUnitsShared.GroupingWord,
       mobile: Schema.Boolean,

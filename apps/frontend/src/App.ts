@@ -67,11 +67,7 @@ const AppModel = Schema.Struct({
 type AppModel = typeof AppModel.Type;
 
 const isSandboxRoute = (route: AppRoute) =>
-  route._tag === 'SandboxDefaultError' || route._tag === 'SandboxFoundation';
-
-/** Protected routes need a session; the probe does too. */
-const needsSession = (route: AppRoute) =>
-  isProtectedRoute(route) || route._tag === 'SandboxFoundation';
+  route._tag === 'SandboxDefaultError';
 
 /**
  * Where the model must go instead: `/signin?returnTo=<this URL>` for an
@@ -83,7 +79,7 @@ const redirectOf = (model: AppModel) => {
     return [AppNavigation.Landing.replace().pipe(Command.asNoop)];
 
   const mustSignIn =
-    needsSession(model.route) && isSessionAnonymous(model.session);
+    isProtectedRoute(model.route) && isSessionAnonymous(model.session);
   if (!mustSignIn) return [];
 
   return [
@@ -95,19 +91,6 @@ const redirectOf = (model: AppModel) => {
 
 const spinner = <M>(h: Html.H<M>) =>
   GlobalSpinner(h, { appName, message: 'Preparando tu espacio' });
-
-/**
- * `/sandbox/foundation`, in its own chunk. The literal `import.meta.env.DEV`
- * lets the production build drop the `import()`, so the probe's Commands never
- * ship; production redirects the route before this ever loads.
- */
-const FoundationProbePage = Component.lazy('FoundationProbePage', () =>
-  import.meta.env.DEV
-    ? import('./pages/sandbox/foundation/FoundationProbePage.ts').then(
-        (module) => module.FoundationProbePage
-      )
-    : Promise.reject(new Error('The foundation probe is development only.'))
-);
 
 /**
  * What a failed page shows: the route error screen. A page fails when one of
@@ -179,7 +162,7 @@ export const AppNoDeps = Html.component({
     const key = `${AppRoute.printPath(route)}#${model.routeAttempt}`;
     const fallback = () => routeErrorScreen(h);
     const isGated =
-      needsSession(route) && !isSessionAuthenticated(model.session);
+      isProtectedRoute(route) && !isSessionAuthenticated(model.session);
     const isHiddenSandbox = !env.DEV && isSandboxRoute(route);
     const user = sessionUser(model.session);
     const organizationId = sessionOrganizationId(model.session);
@@ -225,12 +208,6 @@ export const AppNoDeps = Html.component({
               RouteErrorScreen(h, {
                 onRetry: AppMessage.ClickedRetrySandbox(),
                 debugMessage: 'Something went wrong',
-              }),
-            SandboxFoundation: () =>
-              FoundationProbePage(h, {
-                key,
-                fallback: (result) =>
-                  result._tag === 'Failure' ? routeErrorScreen(h) : spinner(h),
               }),
             NotFound: () => NotFoundScreen(h),
           });

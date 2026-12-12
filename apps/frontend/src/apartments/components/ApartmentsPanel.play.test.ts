@@ -11,8 +11,8 @@ import * as ApartmentsShared from '@repo/backend/shared/apartments';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
 import type * as ResidentialUnitsShared from '@repo/backend/shared/residentialUnits';
 
+import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
 import { MembershipList } from '#memberships/queries/MembershipList';
-import { FakeConvex, fakeConvexLayer } from '#memberships/testing/FakeConvex';
 
 import { ApartmentList } from '../queries/ApartmentList.ts';
 import { SaveApartment } from './ApartmentFormDialog.ts';
@@ -24,32 +24,36 @@ const apartment = (
   number: string,
   fields: Record<string, unknown> = {}
 ) =>
-  Schema.decodeUnknownSync(ApartmentsShared.ApartmentsDocSchema)({
-    _id: id,
-    _creationTime: 0,
-    residentialUnitId: 'unit_almendros',
-    grouping,
-    number,
-    ...fields,
-  });
+  Result.getOrThrow(
+    Schema.decodeUnknownResult(ApartmentsShared.ApartmentsDocSchema)({
+      _id: id,
+      _creationTime: 0,
+      residentialUnitId: 'unit_almendros',
+      grouping,
+      number,
+      ...fields,
+    })
+  );
 
 const membership = (
   id: string,
   status: MembershipsShared.MembershipSummary['status'],
   label: { readonly grouping: string | null; readonly number: string }
 ) =>
-  Schema.decodeUnknownSync(MembershipsShared.MembershipSummary)({
-    _id: id,
-    name: id,
-    email: `${id}@example.org`,
-    role: 'resident',
-    status,
-    occupancyType: 'owner',
-    apartment: label,
-    invitedAt: 0,
-    invitationExpiresAt: 1,
-    invitationDelivery: 'sent',
-  });
+  Result.getOrThrow(
+    Schema.decodeUnknownResult(MembershipsShared.MembershipSummary)({
+      _id: id,
+      name: id,
+      email: `${id}@example.org`,
+      role: 'resident',
+      status,
+      occupancyType: 'owner',
+      apartment: label,
+      invitedAt: 0,
+      invitationExpiresAt: 1,
+      invitationDelivery: 'sent',
+    })
+  );
 
 const north = apartment('a_north', 'Norte', '101');
 const south = apartment('a_south', 'Sur', '101');

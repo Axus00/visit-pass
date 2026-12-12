@@ -5,7 +5,8 @@ The web app (`apps/frontend`) is a Vite SPA rendered with `effect/ui` and `effec
 ## Layout and imports
 
 - `src/entry.ts` mounts `App` with `BrowserHost.mount` and `BrowserRouter.layer`. `src/App.ts` holds the route, the session, the viewport and the theme, and draws one page per route.
-- Code lives in slices: `src/shell` (frame, theme, unit access, workspace), `src/memberships`, `src/apartments`, `src/session` (AuthKit and Convex), `src/domain` (pure models), and `src/pages/<route>` for route pages.
+- Code lives in slices: `src/shell` (frame, theme, unit access, workspace), `src/memberships`, `src/apartments`, `src/session` (AuthKit and Convex), `src/domain` (pure models shared by slices, such as `UnitAccess`), `src/common` (view parts, toasts, subscriptions and test fakes that more than one slice uses), and `src/pages/<route>` for route pages.
+- A part moves to `src/common` once a second slice uses it; a slice never imports another slice's `components/` for shared form or page parts.
 - Inside a slice, split by role: `components/`, `commands/`, `queries/`, `domain/`, and `testing/` for test-only fakes that the app never imports.
 - Import app code through the `#*` alias (`#memberships/queries/MyAccess`, `#domain/Session`). Within a folder, use relative `./File.ts` imports.
 - A slice that draws into another slice's screen does it through a `Feature.Service` contract (`src/shell/workspace/WorkspaceFeatures.ts`), and its `index.ts` exports the Layer that binds its components to those contracts (`MembershipsFeaturesLive`, `ApartmentsFeaturesLive`). `App.ts` provides those Layers on `SessionHost`.
@@ -60,6 +61,9 @@ The web app (`apps/frontend`) is a Vite SPA rendered with `effect/ui` and `effec
 ## Overlays and mobile
 
 - Menus, selects, tabs, dialogs and toggle groups are the `effect/ui/kit` headless widgets drawn with `@repo/ui`'s class maps. Draw a menu's or select's positioner only while the widget is `open || mounted`, so a closed popup leaves the page.
+- Draw a single-choice select with `OptionSelect` (`#common/components/OptionSelect`). Its trigger prevents the default of `mousedown`: the kit opens on `mousedown` and focuses the popup, and the browser's own focus of the trigger would then close a popup aligned with it. Keyboard opening is unaffected.
+- A tab panel that is leaving carries `data-ending-style:hidden`, so only the chosen section is on screen while the kit ends the old one's exit.
+- A dialog the user opens and closes in place stays drawn with an `open` prop, so closing plays its exit; reset its values when it closes.
 - `AppModel.mobile` follows `(max-width: 767px)`. Pass it down as a prop: on mobile, dialogs draw as bottom sheets (`sheetClasses`, side `bottom`).
 - Overlay footers that contain actions must include mobile navigation and safe-area bottom clearance (`env(safe-area-inset-bottom)`).
 - Keep the form body scrollable while its action footer remains reachable.
@@ -67,5 +71,5 @@ The web app (`apps/frontend`) is a Vite SPA rendered with `effect/ui` and `effec
 ## Tests
 
 - Scene tests (`*.scene.test.ts`) drive one component with `HtmlScene`; play tests (`*.play.test.ts`) mount screens with `HtmlPlay` over `TestHost.layer()` and `Router.memory(...)`. Assert through roles, labels and visible Spanish text.
-- Fake the backend with the test `WebSocketClient` in `#memberships/testing/FakeConvex` and a `Session.of(...)`; never ship a fake in the app.
+- Fake the backend with the test `WebSocketClient` in `#common/testing/FakeConvex` and a `Session.of(...)`; never ship a fake in the app.
 - `tools/effect-ui` builds the real app against a fixture backend (`--mode fixture`) for the screenshot comparison and the browser flows. Run them after UI changes.
