@@ -207,7 +207,7 @@ export const UnitWorkspaceNoDeps = Html.component({
         user,
         title: name,
         description: ['Tus Membresías en esta Unidad residencial.'],
-        actions: [switcher],
+        actions: Predicate.isNull(switcher) ? undefined : [switcher],
         children: [
           invitations,
           h.ul.class('grid gap-4 sm:grid-cols-2').children(
@@ -456,10 +456,12 @@ const switcherMenu = (
   const triggerElement = options.inSidebar
     ? h.button.class(sidebarTrigger)
     : h.button.attr('data-slot', 'button').class(
-        buttonVariants({
-          variant: 'outline',
-          size: options.isAdministrator ? 'icon' : 'default',
-        })
+        cn(
+          buttonVariants({
+            variant: 'outline',
+            size: options.isAdministrator ? 'icon' : 'default',
+          })
+        )
       );
 
   return Menu(h, {

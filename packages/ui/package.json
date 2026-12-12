@@ -13,7 +13,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles": "./src/index.css",
-    "./toasts.css": "./src/vendor/sonner.css"
+    "./toasts.css": "./src/toasts.css"
   },
   "scripts": {
     "test": "vitest",

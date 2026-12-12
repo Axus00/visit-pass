@@ -4,7 +4,7 @@ The web app (`apps/frontend`) is a Vite SPA rendered with `effect/ui` and `effec
 
 ## Layout and imports
 
-- `src/entry.ts` mounts `App` with `BrowserHost.mount` and `BrowserRouter.layer`. `src/App.ts` holds the route, the session, the viewport and the theme, and draws one page per route.
+- `src/entry.ts` mounts `App` with `BrowserHost.mount` and `BrowserRouter.layer` with `restore: false`. History restore would save each entry's Models and query results in `history.state`. Back would then draw one account's data in the next account's session, and reopen menus and dialogs. Every entry starts from `init`. `src/App.ts` holds the route, the session, the viewport and the theme, and draws one page per route.
 - Code lives in slices: `src/shell` (frame, theme, unit access, workspace), `src/memberships`, `src/apartments`, `src/session` (AuthKit and Convex), `src/domain` (pure models shared by slices, such as `UnitAccess`), `src/common` (view parts, toasts, subscriptions and test fakes that more than one slice uses), and `src/pages/<route>` for route pages.
 - A part moves to `src/common` once a second slice uses it; a slice never imports another slice's `components/` for shared form or page parts.
 - Inside a slice, split by role: `components/`, `commands/`, `queries/`, `domain/`, and `testing/` for test-only fakes that the app never imports.
@@ -51,12 +51,12 @@ The web app (`apps/frontend`) is a Vite SPA rendered with `effect/ui` and `effec
 
 ## Tailwind class values
 
-- Copy classes and `data-slot` attributes from `@repo/ui`'s class maps (`buttonVariants`, `dialogClasses`, `menuClasses`, …); the shared stylesheet selects on them.
+- Copy classes and `data-slot` attributes from `@repo/ui`'s class maps (`buttonVariants`, `dialogClasses`, `menuClasses`, …); the shared stylesheet selects on them. Pass a variant's classes through `cn` even alone, as the React `Button` did: `buttonVariants` lists `border-transparent` before the variant's own border color, and only `tailwind-merge` drops the earlier one.
 - Wrap Tailwind class strings declared outside a `.class(...)` call with the `tw` tagged template or compose them with `cn` from `@repo/ui`, so editor autocomplete and formatting can detect them.
 
 ## Toast notifications
 
-- Raise success and failure feedback from Commands through the kit `Toaster` service (`showToast` / `failureToast`), with the backend error's formatted Spanish text. `ToastRegion` on the root draws them. Disable the action while it runs, and show a pending toast only when the interface gives no other pending feedback.
+- Raise success and failure feedback from Commands through the kit `Toaster` service (`showToast` / `failureToast`), with the backend error's formatted Spanish text. `ToastRegion` on the root draws them. Its viewport is a popover in the top layer, so `@repo/ui/toasts.css` resets the browser's popover box and hides its `::backdrop` after Sonner's rules. Disable the action while it runs, and show a pending toast only when the interface gives no other pending feedback.
 
 ## Overlays and mobile
 

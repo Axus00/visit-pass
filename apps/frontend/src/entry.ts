@@ -15,8 +15,11 @@ if (root === null) {
 }
 
 // Platform Layers only: the root provides the session and its domain Layers.
+// History restore is off: a saved entry would hold one account's session and
+// query results, and Back would draw them in whoever's session comes next,
+// and reopen menus and dialogs. Every entry starts from `init`, as React did.
 const Main = BrowserHost.mount(App, Router.props(AppRoute), root).pipe(
-  Layer.provide(BrowserRouter.layer({ routes: AppRoute }))
+  Layer.provide(BrowserRouter.layer({ routes: AppRoute, restore: false }))
 );
 
 Layer.launch(Main).pipe(Effect.runFork);
