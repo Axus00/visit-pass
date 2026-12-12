@@ -1,6 +1,6 @@
 # Visit Pass migration checks
 
-Run the Claude Workflow in [visit-pass-effect-ui.js](../../.claude/workflows/visit-pass-effect-ui.js) in the provisioned linked checkout on `feat/effect-ui-migration`. The original application is the tree at `2d6eda4f11468297fb8dd5004763d6c7e5a526c5`. The workflow creates the application-specific `scenarios.mjs` driver in its first phase and records the isolated fixture build and startup commands in `.cache/effect-ui/contract.md`. It must establish reproducibility before touching the application.
+The migration ran the Claude Workflow in [visit-pass-effect-ui.js](../../.claude/workflows/visit-pass-effect-ui.js) in a provisioned linked checkout on `feat/effect-ui-migration`. The original application is the tree at `2d6eda4f11468297fb8dd5004763d6c7e5a526c5`. The one-time workflow starts from the original React app with the verification tooling at `a19ffef`. On the migrated branch use the standalone checks below. The workflow permits two retries for incomplete foundation or integration work. Mobile verification uses Chromium emulation. Physical-device testing is separate.
 
 ## Fixture build
 
@@ -49,21 +49,27 @@ Open `.cache/effect-ui/after-report/index.html` to compare full-size before, aft
 
 ## Rebuild the original baseline
 
-After the migration the original app exists only in git. Rebuild its fixture build from the sealed fixture commit recorded in `.cache/effect-ui/contract.md`, in ignored scratch space, and check the fresh captures against the seal:
+The original fixture build is stored in git history. The SHA-256 of the sealed baseline manifest is `407ec3be6813ea054e34715e5e410017fe2650b69d058cc17b3d6f1513721e66`. Keep the original fixture commit available when sharing the branch. To reconstruct the baseline in a fresh checkout, run the following block, then run the candidate checks above.
 
 Every `tools/effect-ui/react/` path below is inside `$SCRATCH`, the archive of that commit, which still has the React app and its adapters; this checkout no longer does.
 
 ```sh
-FIXTURE_COMMIT=<fixture commit from contract.md>
-SCRATCH=.cache/effect-ui/baseline-src
-rm -rf "$SCRATCH" && mkdir -p "$SCRATCH"
+set -e
+FIXTURE_COMMIT=0320f979ae2032923818b8535d8a7922ab7ab494
+mkdir -p .cache/effect-ui
+SCRATCH=$(mktemp -d .cache/effect-ui/baseline-src.XXXXXX)
 git archive "$FIXTURE_COMMIT" | tar -x -C "$SCRATCH"
 git -C "$SCRATCH" init -q
 (cd "$SCRATCH" && pnpm install --frozen-lockfile --offline)
 (cd "$SCRATCH/apps/frontend" && pnpm exec vite build --config ../../tools/effect-ui/react/vite.config.mts --mode fixture)
 (cd "$SCRATCH/apps/frontend" && VISIT_PASS_FIXTURE_PORT=4318 pnpm exec vite preview --config ../../tools/effect-ui/react/vite.config.mts --mode fixture) &
 (cd "$SCRATCH" && node tools/effect-ui/capture.mjs before http://127.0.0.1:4318)
-node tools/effect-ui/seal.mjs "$SCRATCH/.cache/effect-ui/before"
+(cd "$SCRATCH" && node tools/effect-ui/capture.mjs repeat http://127.0.0.1:4318 && node tools/effect-ui/pixels.mjs repeat)
+echo "407ec3be6813ea054e34715e5e410017fe2650b69d058cc17b3d6f1513721e66  $SCRATCH/.cache/effect-ui/baseline.json" | sha256sum -c -
+node tools/effect-ui/seal.mjs "$SCRATCH/.cache/effect-ui/before" "$SCRATCH/.cache/effect-ui/baseline.json"
+test ! -e .cache/effect-ui/before && test ! -e .cache/effect-ui/baseline.json || exit 1
+cp -R "$SCRATCH/.cache/effect-ui/before" .cache/effect-ui/
+cp "$SCRATCH/.cache/effect-ui/baseline.json" .cache/effect-ui/
 ```
 
 The scratch copy has no `.env.local`, and the fixture build needs none. `git init` gives it its own repository boundary: inside the checkout, whose `.gitignore` covers `.cache`, Tailwind would scan a different set of sources and emit a different stylesheet. With it, the rebuilt `react-fixture-dist` is byte-identical to the one built in the checkout.

@@ -16,7 +16,7 @@ const scope = `
 In the current linked visit-pass checkout on feat/effect-ui-migration, migrate the entire existing web frontend to React-free effect/ui and effect/ui/html with the same Spanish UI and behavior as ${base}. Verify pwd, git status, branch, ancestry, AGENTS.md, docs/agents/{linked-git-worktree,frontend-standards}.md before working. Never edit the main checkout or references. Use pnpm. This worktree is already provisioned. Use only its local isolated test environment and demo identities. Never print secrets or capture credentials, export auth state or commit logs, images or .env files. Keep artifacts in .cache/effect-ui. Never push, merge, deploy to shared environments, message others, or start agents. Keep unrelated user work intact. Commit only when explicitly assigned, using conventional messages. Do not modify unrelated features, schema, product policy or permissions.
 User approved replacing incompatible React-specific AGENTS.md and frontend conventions, including router, TanStack Form and Sonner. Preserve validation, URLs, notifications, accessibility, mobile Sheets, mobile safe areas, and typed backend projections. Keep all non-conflicting conventions. Read Effect LLMS.md per AGENTS before Effect code, verify installed release source and ai-docs for library behavior. Before backend work read docs/agents/backend-standards.md and packages/backend/src/convex/_generated/ai/guidelines.md. Prefer exact installed files when opensrc is unavailable or mismatched.
 Read the real code at the base with git show. Read-only precedents on this machine: git -C ~/code/tap-counter show ed3ac03f:packages/shared-counter-client/src/SharedCounter.ts and apps/web-effect-ui/src/{App,SharedCounter,routes,entry}.ts for Query.StreamService, typed Confect WebSocketClient, Command, UiSchema, routing, scene/play tests. Use git -C ~/.t3/projects/prompt-scratchpad-vanilla show 91e3bca:apps/web/src/App.ts and neighboring files for client rendering, scoped browser services and subscriptions. This is a Vite SPA. Don't introduce native, SSR, BlockNote, or replace WorkOS with a different identity provider.
-For all verification use actual test results. Stop only servers you started. No weakening tests, mocks in production, screenshot rendering, old app fallback, baseline edits, masks, or exceptions for antialiasing. Save short, sanitized evidence in .cache/effect-ui for the next step. Report incomplete work accurately.`
+For all verification use actual test results. Require desktop and emulated mobile browser checks. Record physical-device coverage separately as evidence or a limitation. Fail on unexpected console errors. In intentional duplicate tests, verify the exact typed rejection and visible toast during that step. Stop only servers you started. No weakening tests, mocks in production, screenshot rendering, old app fallback, baseline edits, masks, or exceptions for antialiasing. Save short, sanitized evidence in .cache/effect-ui for the next step. Report incomplete work accurately.`
 
 const result = {
   type: 'object',
@@ -34,6 +34,20 @@ ${instructions}
 Return ok only if your assigned work is complete. Supply changed paths, check results and evidence paths. List remaining problems with the failing command or file and line.`, {label,phase:step,schema:result,effort:'high'})
 
 const clean = r => Boolean(r && r.ok && r.problems.length === 0)
+// Retry incomplete work twice. Missing agent results always stop the phase.
+const settle = async (label, step, first, owners, focus) => {
+  let r = first
+  for (let pass = 1; pass <= 2 && r && !clean(r); pass++) {
+    log(`${label}: ${r.problems.length} open items, closure pass ${pass}`)
+    const closed = await run(`${label}-close-${pass}`, step, `
+Close out the ${step} phase. Its latest result: ${JSON.stringify(r)}.
+Read .cache/effect-ui/{contract,design}.md. Work through every listed problem. Resolve each one that belongs to the ${step} assignment now and prove the fix with actual test results. ${focus}
+Only work that this workflow explicitly assigns to a later step (${owners}) may be handed off. A handoff is not resolved by being dropped: record it in .cache/effect-ui/design.md under "Handoffs" with its owner and acceptance check, and list it in evidence, not problems. Anything belonging to ${step} that stays unresolved stays in problems. Never edit the sealed baseline. Commit fixes conventionally and leave a clean tree.`)
+    if (!closed) return r
+    r = {...closed, summary: `${r.summary}\n\nClosure pass ${pass}: ${closed.summary}`, evidence: [...r.evidence, ...closed.evidence]}
+  }
+  return r
+}
 phase('Baseline')
 const baseline = await run('freeze-react','Baseline',`
 Do this BEFORE any dependency or app changes. Check git diff ${base} -- apps/frontend packages/ui shows the original app. Inventory routes and all existing UI and frontend tests. Write the interaction checklist and command recipes to .cache/effect-ui/contract.md.
@@ -42,10 +56,13 @@ Use Playwright in repo tests. Serve fixture builds only on loopback. Run node to
 if (!clean(baseline)) return {stoppedAfter:'Baseline',baseline}
 
 phase('Foundation')
-const foundation = await run('client-foundation','Foundation',`
+const foundationFirst = await run('client-foundation','Foundation',`
 Read .cache/effect-ui/contract.md and baseline evidence: ${JSON.stringify(baseline)}.
 The repo's Effect 4.0.0-rc.117 lacks effect/ui. Inspect the references' 4.2.1 / Confect 11.1.0 / convex 1.51.1 catalog and verify compatible published peers before aligning a single Effect runtime across consumers. Use the smallest compatible changes, avoiding backend behavior or schema changes. No --force or ignored peers. Check generated refs, codegen, backend tests, setup and preview assumptions. Preserve original React code in git for reference.
 Implement and prove a working Vite entry rendering a real Effect UI Html component and scoped services for WorkOS authkit-js, token refresh, org changes, typed Confect live query and mutation/action outcomes. Test an authenticated query with actual worktree accounts, clean disposal and user/org invalidation. Define route, model/message, form, data, component and style contracts in .cache/effect-ui/design.md. Provide shared Effect UI primitives in packages/ui including the current Tailwind tokens, fonts, icon paths, keyboard/focus behavior, menu, tabs, form inputs, disabled/pending, dialog/sheet and toast behavior. Ensure no React in new code. Allow temporary old dependencies only until cutover. Pick public exports and exact paths the three builders can independently use. Commit foundation changes. Verify the working prototype, backend and executable smoke path before returning.`)
+const foundation = await settle('client-foundation','Foundation',foundationFirst,
+  'Port owns the screens. Integrate owns production cutover, docs and configuration.',
+  'Exercise query recovery and WorkOS reconciliation with the isolated demo accounts. Check the sealed reference can be reproduced from the fixture commit.')
 if (!clean(foundation)) return {stoppedAfter:'Foundation',baseline,foundation}
 
 phase('Port')
@@ -61,9 +78,12 @@ Own apps/frontend/src/effect/apartments/**. Implement grouped and ungrouped list
 if (ports.length !== 3 || ports.some(p=>!p)) return {stoppedAfter:'Port',ports}
 
 phase('Integrate')
-const integration = await run('cutover','Integrate',`
+const integrationFirst = await run('cutover','Integrate',`
 Read .cache/effect-ui/{contract,design}.md and reconcile all three builders including incomplete tasks: ${JSON.stringify(ports)}.
 Wire the actual production entry, effect/ui/html renderer and router, services, screens, CSS, icons, focus and keyboard, error recovery, tests and test-only adapters. Ensure safe navigation, /app direct loads, back/forward, refresh, preview callback/signout, mobile and dark mode. Remove React, React DOM, TSX, React-only libs/providers/plugins/devtools, obsolete generated router and old app/component code from frontend and shared UI. Keep existing test coverage by porting behavior. Update Vite, TS, package exports, scripts, pnpm catalog and lock, setup docs, AGENTS.md, frontend standards and relevant agent context to the approved React-free equivalents. Verify absence from the production bundle, not just source imports. Preserve typed public Confect contracts. Check build, pnpm feedback and pnpm test:run:all; fix breakage. Connect the new test build to the same scenarios and immutable fixtures. Run initial after capture and compare; record pixel mismatches for the repair phase. Commit migration changes locally. Return ok if the new app, builds and tests work and comparisons can run, even if there are visual differences. Record those separately in evidence.`)
+const integration = await settle('cutover','Integrate',integrationFirst,
+  'Finish owns recorded visual mismatches only.',
+  'Require a working production build, passing tests, React-free audit and a successful capture with recorded pixel counts.')
 if (!clean(integration)) return {stoppedAfter:'Integrate',integration,ports}
 
 phase('Verify')

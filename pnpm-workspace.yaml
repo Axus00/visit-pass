@@ -38,4 +38,3 @@ catalogs:
 allowBuilds:
   esbuild: true
   sharp: false
-
