@@ -10,7 +10,6 @@ const isValidUrl = Schema.makeFilter((value: string) =>
 
 const ClientEnv = Schema.Struct({
   DEV: Schema.Boolean,
-  VITE_PR_PREVIEW: Schema.optional(Schema.Literals(['true', 'false'])),
   VITE_CONVEX_URI: Schema.String.check(isValidUrl),
   VITE_WORKOS_CLIENT_ID: Schema.String.check(Schema.isStartingWith('client_')),
 });

@@ -226,7 +226,6 @@ const preparePreview = Effect.fn('preparePreview')(function* (
   yield* envFile.upsert(envPath, [
     ['VITE_CONVEX_URI', convexUrl],
     ['VITE_WORKOS_CLIENT_ID', environment.clientId],
-    ['VITE_PR_PREVIEW', 'true'],
   ]);
   return { reference, convexUrl, expiresAt, clientId: environment.clientId };
 }, CommandEnvironment.without(UNSET_KEYS));

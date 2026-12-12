@@ -2,6 +2,18 @@
   "buildCommand": "cd ../.. && pnpm run confect:codegen && pnpm exec convex deploy --cmd 'pnpm run build:frontend' --cmd-url-env-var-name VITE_CONVEX_URI",
   "rewrites": [
     {
+      "source": "/user_management/:path*",
+      "has": [{ "type": "host", "value": "visit-pass-sandy.vercel.app" }],
+      "destination": "https://energetic-jellyfish-676.convex.site/user_management/:path*"
+    },
+    {
+      "source": "/user_management/:path*",
+      "has": [
+        { "type": "host", "value": "visit-pass-url-shortener1.vercel.app" }
+      ],
+      "destination": "https://energetic-jellyfish-676.convex.site/user_management/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
