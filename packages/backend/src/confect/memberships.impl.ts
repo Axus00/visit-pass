@@ -52,10 +52,13 @@ const myAccessImpl = FunctionImpl.make(
 
       if (Predicate.isNull(user)) return null;
 
+      // Only a verified owner of the email may learn an Invitación exists.
       const [active, pending] = yield* Effect.all(
         [
           Memberships.listActiveByUser(user._id),
-          Memberships.listPendingByEmail(user.email),
+          user.emailVerified
+            ? Memberships.listPendingByEmail(user.email)
+            : Effect.succeed([]),
         ],
         { concurrency: 'unbounded' }
       );
@@ -220,11 +223,13 @@ const rejectImpl = FunctionImpl.make(
         { concurrency: 'unbounded' }
       );
 
+      // Only a verified owner of the invited email may turn it down.
       const canAnswer =
         Predicate.isNotNull(user) &&
         Predicate.isNotNull(membership) &&
         membership.status === 'pending' &&
-        membership.email === user.email;
+        membership.email === user.email &&
+        user.emailVerified;
 
       if (!canAnswer) return yield* new Memberships.InvitationNotFoundError();
 

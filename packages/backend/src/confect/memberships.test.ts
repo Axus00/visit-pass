@@ -297,12 +297,20 @@ describe('memberships: Invitación and acceptance', () => {
         })
       );
 
+      const unverifiedSession = confect.withIdentity(identityOf('unverified'));
+      const unverifiedAccess = yield* unverifiedSession.query(
+        refs.public.memberships.myAccess,
+        {}
+      );
       const unverified = yield* Effect.result(
-        confect
-          .withIdentity(identityOf('unverified'))
-          .mutation(refs.public.memberships.accept, {
-            membershipId: unverifiedInvitation,
-          })
+        unverifiedSession.mutation(refs.public.memberships.accept, {
+          membershipId: unverifiedInvitation,
+        })
+      );
+      const unverifiedRejection = yield* Effect.result(
+        unverifiedSession.mutation(refs.public.memberships.reject, {
+          membershipId: unverifiedInvitation,
+        })
       );
       const expired = yield* Effect.result(
         confect
@@ -312,9 +320,17 @@ describe('memberships: Invitación and acceptance', () => {
           })
       );
 
+      EffectVitestUtils.deepStrictEqual(
+        unverifiedAccess?.pendingInvitations,
+        []
+      );
       EffectVitestUtils.assertFailure(
         unverified,
         new Memberships.EmailNotVerifiedError()
+      );
+      EffectVitestUtils.assertFailure(
+        unverifiedRejection,
+        new Memberships.InvitationNotFoundError()
       );
       EffectVitestUtils.assertFailure(
         expired,
