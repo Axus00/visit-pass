@@ -9,7 +9,6 @@ import { Button, toast } from '@repo/ui';
 import * as CommonUI from '#modules/common-ui';
 import * as Forms from '#modules/forms';
 
-import { OptionSelect } from './option-select.components';
 import {
   type Apartment,
   type GroupingWord,
@@ -160,14 +159,7 @@ export function InviteMembershipDialog({
           )}
         </form.AppField>
         <form.AppField name="role">
-          {(field) => (
-            <OptionSelect
-              label="Rol"
-              value={field.state.value}
-              options={ROLE_OPTIONS}
-              onValueChange={field.handleChange}
-            />
-          )}
+          {(field) => <field.SelectField label="Rol" options={ROLE_OPTIONS} />}
         </form.AppField>
         <form.Subscribe selector={(state) => state.values.role === 'resident'}>
           {(isResident) =>
@@ -188,28 +180,23 @@ export function InviteMembershipDialog({
                   }}
                 >
                   {(field) => (
-                    <OptionSelect
+                    <field.SelectField
                       label="Apartamento"
-                      value={field.state.value}
                       options={apartmentOptions}
-                      onValueChange={field.handleChange}
                       placeholder={
                         hasApartments
                           ? 'Elige un Apartamento'
                           : 'Primero crea un Apartamento'
                       }
                       disabled={!hasApartments}
-                      error={Forms.getFieldErrorMessage(field)}
                     />
                   )}
                 </form.AppField>
                 <form.AppField name="occupancyType">
                   {(field) => (
-                    <OptionSelect
+                    <field.SelectField
                       label="Tipo de ocupación"
-                      value={field.state.value}
                       options={OCCUPANCY_TYPE_OPTIONS}
-                      onValueChange={field.handleChange}
                     />
                   )}
                 </form.AppField>

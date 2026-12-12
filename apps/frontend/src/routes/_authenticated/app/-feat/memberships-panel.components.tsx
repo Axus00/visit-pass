@@ -8,9 +8,9 @@ import refs from '@repo/backend/refs';
 import { Badge, Button, Skeleton, toast } from '@repo/ui';
 
 import * as CommonUI from '#modules/common-ui';
+import * as Forms from '#modules/forms';
 
 import { InviteMembershipDialog } from './invite-membership-dialog.components';
-import { OptionSelect } from './option-select.components';
 import {
   type GroupingWord,
   type MembershipId,
@@ -240,7 +240,7 @@ function MembershipListItem({
       ) : null}
 
       {canEditOccupancyType ? (
-        <OptionSelect
+        <Forms.OptionSelect
           label="Tipo de ocupación"
           value={membership.occupancyType ?? null}
           options={OCCUPANCY_TYPE_OPTIONS}

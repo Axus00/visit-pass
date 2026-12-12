@@ -9,9 +9,9 @@ import * as ResidentialUnitsShared from '@repo/backend/shared/residentialUnits';
 import { Badge, Button, Skeleton, toast } from '@repo/ui';
 
 import * as CommonUI from '#modules/common-ui';
+import * as Forms from '#modules/forms';
 
 import { ApartmentFormDialog } from './apartment-form-dialog.components';
-import { OptionSelect } from './option-select.components';
 import {
   type Apartment,
   type GroupingWord,
@@ -100,7 +100,7 @@ export function ApartmentsPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <OptionSelect
+      <Forms.OptionSelect
         label="Agrupación de la Unidad residencial"
         value={groupingWord ?? NO_GROUPINGS}
         options={GROUPING_WORD_OPTIONS}
