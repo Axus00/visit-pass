@@ -3,9 +3,11 @@ import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { type DotenvPopulateInput, expand } from 'dotenv-expand';
 import * as Predicate from 'effect/Predicate';
-import { defineConfig, loadEnv } from 'vite';
+import { plugin as htmlServer } from 'effect/ui/html/HtmlServerVite';
+import { type Plugin, defineConfig, loadEnv } from 'vite';
 
 const rootMonorepoDir = path.resolve(import.meta.dirname, '../..');
+const APP_SHELL = 'app-shell.html';
 const DEFAULT_VITE_DEV_SERVER_PORT = 5173;
 
 const definedProcessEnv = () =>
@@ -33,7 +35,25 @@ function expandProcessEnv(prefix = 'VITE_') {
   return parsed;
 }
 
-export default defineConfig(({ mode }) => {
+/**
+ * `vite preview` answers every URL that is not a file with the app shell, as
+ * `vercel.json` does. It runs after Vite's own page fallback, which has
+ * already pointed `/` at the prerendered `index.html`.
+ */
+const appShellFallback: Plugin = {
+  name: 'visit-pass-app-shell-fallback',
+  configurePreviewServer: (server) => () => {
+    server.middlewares.use((request, _response, next) => {
+      const isRead = request.method === 'GET' || request.method === 'HEAD';
+      const isUnmatchedPage =
+        isRead && !(request.url ?? '/').split('?')[0]!.endsWith('.html');
+      if (isUnmatchedPage) request.url = `/${APP_SHELL}`;
+      next();
+    });
+  },
+};
+
+export default defineConfig(({ command, mode, isPreview }) => {
   const runtimeEnv = {
     ...loadEnv(mode, rootMonorepoDir, ''),
     ...expandProcessEnv(),
@@ -48,6 +68,10 @@ export default defineConfig(({ mode }) => {
   const convexSiteUrl = runtimeEnv.CONVEX_SITE_URL;
   const hasConvexSite =
     Predicate.isNotUndefined(convexSiteUrl) && convexSiteUrl !== '';
+
+  // The dev server stays a client-only SPA; builds prerender `/` and
+  // `vite preview` serves pages as files (`appType: 'mpa'`).
+  const servesPrerenderedPages = command === 'build' || isPreview === true;
 
   return {
     // The worktree's `.env.local` sits at the repo root, beside the backend's.
@@ -64,6 +88,25 @@ export default defineConfig(({ mode }) => {
           }
         : {},
     },
-    plugins: [tailwindcss()],
+    // Two pages: `index.html`, which the build prerenders `/` into, and the
+    // app shell for every other URL (ADR 0013).
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            input: [
+              path.resolve(import.meta.dirname, 'index.html'),
+              path.resolve(import.meta.dirname, APP_SHELL),
+            ],
+          },
+        },
+      },
+    },
+    plugins: [
+      tailwindcss(),
+      ...(servesPrerenderedPages
+        ? [htmlServer({ entry: '/src/entry.server.ts' }), appShellFallback]
+        : []),
+    ],
   };
 });

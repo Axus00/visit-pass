@@ -44,7 +44,7 @@ Sign in as `agent@example.org` / `dev-account-agent&1` or `human@example.org` / 
 
 Then make it yours:
 
-- Rename the app in `apps/frontend/src/domain/AppName.ts` and `apps/frontend/index.html`.
+- Rename the app in `apps/frontend/src/domain/AppName.ts` and `apps/frontend/app-shell.html`.
 - Describe the domain in `CONTEXT.md`.
 - Replace `exampleWorkflows` (backend group, module and table) with real features.
 

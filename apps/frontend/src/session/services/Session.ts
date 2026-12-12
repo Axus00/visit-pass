@@ -123,6 +123,27 @@ export class Session extends Context.Service<
         })
       )
     );
+
+  /**
+   * The session of the build-time render of `/`: nobody is signed in at
+   * build time, so it stays `Loading`, and its Convex client is disabled, so
+   * the render opens no connection. The page draws its signed-out actions
+   * until the browser's AuthKit answers.
+   */
+  static readonly layerUnresolved = (
+    convexUrl: string
+  ): Layer.Layer<Session | WebSocketClient.WebSocketClient> =>
+    Layer.succeed(
+      Session,
+      Session.of({
+        changes: Stream.make(initialSessionState),
+        get: Effect.succeed(initialSessionState),
+        signIn: () => Effect.void,
+        signUp: () => Effect.void,
+        signOut: () => Effect.void,
+        switchToOrganization: () => Effect.void,
+      })
+    ).pipe(Layer.merge(WebSocketClient.layer(convexUrl, { disabled: true })));
 }
 
 const isTransientTokenError = (error: unknown) =>
