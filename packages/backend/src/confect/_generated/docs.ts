@@ -9,13 +9,6 @@ import type schemaDefinition from "./schema";
  */
 export type ApartmentsDoc = Document.Document<typeof schemaDefinition, "apartments">;
 /**
- * Decoded document from `exampleWorkflowRuns`, including the system fields `_id` and
- * `_creationTime`.
- *
- * @category models
- */
-export type ExampleWorkflowRunsDoc = Document.Document<typeof schemaDefinition, "exampleWorkflowRuns">;
-/**
  * Decoded document from `memberships`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -45,7 +38,6 @@ export type UsersDoc = Document.Document<typeof schemaDefinition, "users">;
  */
 export interface Docs {
   apartments: ApartmentsDoc;
-  exampleWorkflowRuns: ExampleWorkflowRunsDoc;
   memberships: MembershipsDoc;
   residentialUnits: ResidentialUnitsDoc;
   users: UsersDoc;

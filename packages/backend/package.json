@@ -17,7 +17,6 @@
     "./refs": "./src/confect/_generated/refs.ts",
     "./docs": "./src/confect/_generated/docs.ts",
     "./id": "./src/confect/_generated/id.ts",
-    "./shared/exampleWorkflows": "./src/confect/modules/exampleWorkflows/domain/models.ts",
     "./shared/apartments": "./src/confect/modules/apartments/domain/index.ts",
     "./shared/memberships": "./src/confect/modules/memberships/domain/index.ts",
     "./shared/residentialUnits": "./src/confect/modules/residentialUnits/domain/index.ts"
