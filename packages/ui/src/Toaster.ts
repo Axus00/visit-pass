@@ -4,6 +4,7 @@ import type { Html } from 'effect/ui/html';
 import { ToastProvider, ToasterRelay } from 'effect/ui/kit';
 
 import { Icon, icons } from './Icon.ts';
+import { tw } from './classes.ts';
 
 export const toastTimeout = 4000;
 const toastIcons = new Map([
@@ -43,7 +44,7 @@ export const ToastRegion = <M, C extends View.Input<M, any>>(
           h.div.attrs({
             ...position,
             dir: 'ltr',
-            class: 'toaster group',
+            class: tw`toaster group`,
             'data-sonner-toaster': 'true',
             'data-sonner-theme': theme,
           })
@@ -69,7 +70,7 @@ export const ToastRegion = <M, C extends View.Input<M, any>>(
         const icon = toastIcons.get(toast.type ?? '');
         const element = h.div.attrs({
           ...position,
-          class: mobile ? 'cn-toast text-base!' : 'cn-toast',
+          class: mobile ? tw`cn-toast text-base!` : tw`cn-toast`,
           'data-sonner-toast': '',
           'data-styled': 'true',
           'data-mounted': String(toast.transitionStatus !== 'starting'),
@@ -112,8 +113,8 @@ export const ToastRegion = <M, C extends View.Input<M, any>>(
                   Icon(h, icon, {
                     class:
                       toast.type === 'loading'
-                        ? 'size-4 animate-spin'
-                        : 'size-4',
+                        ? tw`size-4 animate-spin`
+                        : tw`size-4`,
                   })
                 )
                 .attr('data-icon', ''),

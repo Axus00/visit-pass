@@ -208,7 +208,7 @@ export const ProfilePageNoDeps = Html.component({
     });
 
     return ShellFrame(h, {
-      maxWidth: 'max-w-3xl',
+      maxWidth: tw`max-w-3xl`,
       mainClass: cls.main,
     }).children(
       ButtonLink(h, {
@@ -224,7 +224,7 @@ export const ProfilePageNoDeps = Html.component({
             initials: initialsOf(displayName),
             alt: displayName,
             class: tw`size-20`,
-            fallbackClass: 'text-xl',
+            fallbackClass: tw`text-xl`,
           }),
           h.div
             .class('flex min-w-0 flex-1 flex-col gap-1')

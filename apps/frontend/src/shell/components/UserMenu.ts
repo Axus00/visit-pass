@@ -118,7 +118,7 @@ export const UserAvatarMenuNoDeps = Html.component({
       );
 
     return DropdownMenu(h, {
-      props: { items, align: 'end', sideOffset: 4, popupClass: 'w-64' },
+      props: { items, align: 'end', sideOffset: 4, popupClass: tw`w-64` },
       onEmit: { Picked: ({ value }) => UserMenuMessage.PickedItem({ value }) },
       view: (menu) => {
         const trigger = menu

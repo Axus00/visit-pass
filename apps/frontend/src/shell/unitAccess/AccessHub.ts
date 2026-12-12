@@ -76,8 +76,7 @@ export const AccessHub = <
 ) =>
   ShellFrame(h, {
     user: options.user,
-    mainClass:
-      'mx-auto flex max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12',
+    mainClass: tw`mx-auto flex max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12`,
   }).children(
     PageHeader(h, {
       eyebrow: 'Bienvenido',

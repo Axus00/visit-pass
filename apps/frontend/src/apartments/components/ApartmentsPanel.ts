@@ -182,7 +182,7 @@ const ActiveTile = ApartmentsPanelDef.fragment(
     return DropdownMenu(h, {
       key: apartment._id,
       props: {
-        popupClass: 'min-w-40',
+        popupClass: tw`min-w-40`,
         items: TILE_MENU_ITEMS,
         disabled: model.removing,
         align: 'start',

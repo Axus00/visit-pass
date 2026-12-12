@@ -131,7 +131,7 @@ const UnitSwitcher = (
       side: inSidebar ? 'top' : 'bottom',
       align: inSidebar ? 'start' : 'end',
       sideOffset: 4,
-      popupClass: 'w-72 max-w-[calc(100vw-2rem)]',
+      popupClass: tw`w-72 max-w-[calc(100vw-2rem)]`,
     },
     onEmit: {
       Picked: ({ value }) => UnitWorkspaceMessage.PickedUnit({ value }),
