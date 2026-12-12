@@ -1,9 +1,9 @@
 import { HttpRouter as ConfectHttpRouter } from '@confect/server';
-import * as Layer from 'effect/Layer';
 
+import { signInSessionRoutes } from './signInSessionRoutes';
 import { authKit } from './workosAuth';
 
-const http = ConfectHttpRouter.make(Layer.empty);
+const http = ConfectHttpRouter.make(signInSessionRoutes);
 
 authKit.registerRoutes(http);
 

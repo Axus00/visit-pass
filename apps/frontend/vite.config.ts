@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import tailwindcss from '@tailwindcss/vite';
 import { type DotenvPopulateInput, expand } from 'dotenv-expand';
+import * as Predicate from 'effect/Predicate';
 import { defineConfig, loadEnv } from 'vite';
 
 const rootMonorepoDir = path.resolve(import.meta.dirname, '../..');
@@ -37,18 +38,31 @@ export default defineConfig(({ mode }) => {
     ...loadEnv(mode, rootMonorepoDir, ''),
     ...expandProcessEnv(),
   };
-  const port = Number(runtimeEnv.VITE_DEV_SERVER_PORT);
+  const configuredPort = Number(runtimeEnv.VITE_DEV_SERVER_PORT);
+  // WorkOS only redirects to the port `pnpm setup:worktree` registered.
+  const port =
+    Number.isInteger(configuredPort) && configuredPort > 0
+      ? configuredPort
+      : DEFAULT_VITE_DEV_SERVER_PORT;
+  // The worktree's Convex deployment, whose HTTP actions serve AuthKit's API.
+  const convexSiteUrl = runtimeEnv.CONVEX_SITE_URL;
+  const hasConvexSite =
+    Predicate.isNotUndefined(convexSiteUrl) && convexSiteUrl !== '';
 
   return {
     // The worktree's `.env.local` sits at the repo root, beside the backend's.
     envDir: rootMonorepoDir,
-    server: {
-      // WorkOS only redirects to the port `pnpm setup:worktree` registered.
-      port:
-        Number.isInteger(port) && port > 0
-          ? port
-          : DEFAULT_VITE_DEV_SERVER_PORT,
+    server: { port, strictPort: true },
+    // `vite preview` serves a production build, which calls AuthKit's API on
+    // its own host: this is `vercel.json`'s rewrite to the backend (ADR 0012).
+    preview: {
+      port,
       strictPort: true,
+      proxy: hasConvexSite
+        ? {
+            '/user_management/': { target: convexSiteUrl, changeOrigin: true },
+          }
+        : {},
     },
     plugins: [tailwindcss()],
   };

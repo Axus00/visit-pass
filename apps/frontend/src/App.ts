@@ -209,8 +209,8 @@ export const App = SessionHost.pipe(
       convexUrl: env.VITE_CONVEX_URI,
       authKit: liveAuthKit({
         clientId: env.VITE_WORKOS_CLIENT_ID,
-        redirectUri: `${window.location.origin}/callback`,
-        devMode: env.VITE_PR_PREVIEW === 'true' ? true : undefined,
+        location: window.location,
+        isDevServer: env.DEV,
       }),
     }),
     Toaster.layer,

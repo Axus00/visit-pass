@@ -18,6 +18,17 @@ For backend-only work, use `pnpm dev:backend:agent`. Both commands start the Con
 
 The setup summary prints the frontend URL. You can also find its port in the root `.env.local` file as `VITE_DEV_SERVER_PORT`; open `http://localhost:<VITE_DEV_SERVER_PORT>/` for browser or computer-use verification.
 
+### A production build signs in through its own host
+
+The dev server keeps AuthKit's refresh token in `localStorage`. A production build calls AuthKit's API on its own host instead, and the backend keeps the token in an HttpOnly cookie ([ADR 0012](../adr/0012-renew-sign-in-through-the-apps-own-host.md)). To exercise that flow, stop the dev server, push the backend if it changed (`pnpm exec convex dev --once`), then run:
+
+```bash
+pnpm -F @repo/frontend build
+pnpm -F @repo/frontend exec vite preview
+```
+
+`vite preview` serves the build on `VITE_DEV_SERVER_PORT`, so WorkOS accepts its callback, and `preview.proxy` forwards `/user_management/*` to the worktree's `CONVEX_SITE_URL`. The cookie is `Secure`, and browsers keep it on `http://localhost` because they treat localhost as a secure origin. Cookies are not scoped by port, so the cookie is shared with every other app on `localhost`. A signed-in page shows only the `workos-has-session` cookie and an empty `localStorage`, and a reload or a new tab renews through `/user_management/authenticate` without visiting AuthKit. Build with `NODE_ENV` unset or `production`: a shell that sets `NODE_ENV=development` builds a dev bundle, which keeps the token in `localStorage`.
+
 ### Sign-out lands through the app homepage URL
 
 Neither the WorkOS CLI nor its API can provision a Sign-out URI in an unclaimed environment, so WorkOS still rejects the `return_to` the application asks for. What it does accept from an API key is the app homepage URL, and that is where it sends the browser whenever `return_to` is absent or not a permitted Sign-out URI. `pnpm setup:worktree` therefore sets the homepage to `http://localhost:<port>/signout-callback`, so the fallback lands on the application's sign-out callback screen, which sends the browser to the landing page once AuthKit reports no user.

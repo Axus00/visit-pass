@@ -44,19 +44,34 @@ export type CreateAuthKitClient = (
   onRefresh: (refresh: AuthKitRefresh) => void
 ) => Promise<AuthKitClient>;
 
-/** Creates the live AuthKit client for this page. */
+/**
+ * Creates the live AuthKit client for this page. A build sends AuthKit's
+ * WorkOS calls to the page's own host, which forwards them to the backend and
+ * keeps the refresh token in an HttpOnly cookie (ADR 0012). The dev server
+ * keeps it in localStorage.
+ */
 export const liveAuthKit =
   (options: {
     readonly clientId: string;
-    readonly redirectUri: string;
-    readonly devMode: boolean | undefined;
+    readonly location: Pick<
+      Location,
+      'origin' | 'hostname' | 'port' | 'protocol'
+    >;
+    readonly isDevServer: boolean;
   }): CreateAuthKitClient =>
   (onRefresh) =>
     createClient(options.clientId, {
-      redirectUri: options.redirectUri,
-      ...(Predicate.isUndefined(options.devMode)
-        ? {}
-        : { devMode: options.devMode }),
+      redirectUri: `${options.location.origin}/callback`,
+      ...(options.isDevServer
+        ? { devMode: true }
+        : {
+            devMode: false,
+            apiHostname: options.location.hostname,
+            https: options.location.protocol === 'https:',
+            ...(options.location.port === ''
+              ? {}
+              : { port: Number(options.location.port) }),
+          }),
       onRefresh,
     });
 
