@@ -1,6 +1,7 @@
+import { AppNavigation } from '#routes';
 import { Effect, Predicate, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Component, UiSchema, type View } from 'effect/ui';
+import { Command, Component, Router, UiSchema, type View } from 'effect/ui';
 import { Html, HtmlSubscription } from 'effect/ui/html';
 import { Tabs } from 'effect/ui/kit';
 
@@ -48,14 +49,47 @@ export const WorkspaceSection = Schema.Literals([
 ]);
 export type WorkspaceSection = typeof WorkspaceSection.Type;
 
+/** Each section, in navigation order, with the URL that shows it. */
 const adminSections = [
-  { value: 'home', label: 'Inicio', icon: icons.LayoutDashboard },
-  { value: 'memberships', label: 'Membresías', icon: icons.Users },
-  { value: 'apartments', label: 'Apartamentos', icon: icons.Building2 },
-  { value: 'settings', label: 'Ajustes', icon: icons.Settings },
+  {
+    value: 'home',
+    label: 'Inicio',
+    icon: icons.LayoutDashboard,
+    route: AppNavigation.AppHome,
+  },
+  {
+    value: 'memberships',
+    label: 'Membresías',
+    icon: icons.Users,
+    route: AppNavigation.AppMemberships,
+  },
+  {
+    value: 'apartments',
+    label: 'Apartamentos',
+    icon: icons.Building2,
+    route: AppNavigation.AppApartments,
+  },
+  {
+    value: 'settings',
+    label: 'Ajustes',
+    icon: icons.Settings,
+    route: AppNavigation.AppSettings,
+  },
 ] as const;
 
-const isWorkspaceSection = Schema.is(WorkspaceSection);
+/** Whether the Usuario is an Administrador of the unit `unitId`. */
+const isAdministratorOf = (
+  access: MembershipsShared.MyAccess,
+  unitId: string
+) =>
+  access.units.some(
+    ({ residentialUnit, memberships }) =>
+      residentialUnit._id === unitId &&
+      memberships.some(({ role }) => role === 'administrator')
+  );
+
+/** Replaces a section URL the workspace cannot show with Inicio's. */
+const ShowHome = AppNavigation.AppHome.replace().pipe(Command.asNoop);
 
 /** Scrolls the page to the top when switching workspace sections. */
 export const ScrollToTop = Command.make('shell/ScrollToTop', {}, () =>
@@ -71,6 +105,7 @@ export const UnitWorkspaceMessage = UiSchema.TaggedEnum({
   PickedUnit: { value: Schema.String },
   SettledEnterUnit: {},
   ClickedRetrySection: {},
+  ReachedUnavailableSection: {},
 });
 type UnitWorkspaceMessage = typeof UnitWorkspaceMessage.Type;
 
@@ -220,27 +255,43 @@ export const UnitWorkspaceNoDeps = Html.component({
     unitId: ResidentialUnitId,
     user: SessionUser,
     mobile: Schema.Boolean,
+    /** The section the URL names; only an Administrador sees one past Inicio. */
+    section: WorkspaceSection,
   }),
   model: Schema.Struct({
-    section: WorkspaceSection,
     desktop: Schema.Boolean,
     switching: Schema.Boolean,
     attempt: Schema.Finite,
   }),
   message: UnitWorkspaceMessage,
 }).make({
-  init: () => ({
-    section: 'home' as const,
-    desktop: false,
-    switching: false,
-    attempt: 0,
-  }),
+  init: ($) => {
+    const model = { desktop: false, switching: false, attempt: 0 };
+    const { section, access, unitId } = $.props;
+    const isUnavailable =
+      section !== 'home' && !isAdministratorOf(access, unitId);
+    return isUnavailable ? $.set(model).run(ShowHome) : model;
+  },
+  onPropsChange: ({ section, access, unitId }) => {
+    const isUnavailable =
+      section !== 'home' && !isAdministratorOf(access, unitId);
+    return isUnavailable
+      ? UnitWorkspaceMessage.ReachedUnavailableSection()
+      : undefined;
+  },
   update: {
     ChangedDesktop: ($, { desktop }) => $.evolve({ desktop }),
-    SelectedSection: ($, { value }) =>
-      isWorkspaceSection(value)
-        ? $.evolve({ section: value }).run(ScrollToTop.make())
-        : $.model,
+    SelectedSection: ($, { value }) => {
+      const target = adminSections.find((section) => section.value === value);
+      const isNoMove =
+        Predicate.isUndefined(target) || value === $.props.section;
+      if (isNoMove) return $.model;
+
+      return $.run(
+        target.route.push().pipe(Command.asNoop),
+        ScrollToTop.make()
+      );
+    },
     PickedUnit: ($, { value }) => {
       const target = $.props.access.units.find(
         ({ residentialUnit }) => residentialUnit._id === value
@@ -260,6 +311,7 @@ export const UnitWorkspaceNoDeps = Html.component({
     },
     SettledEnterUnit: ($) => $.evolve({ switching: false }),
     ClickedRetrySection: ($) => $.evolve({ attempt: (n) => n + 1 }),
+    ReachedUnavailableSection: ($) => $.run(ShowHome),
   },
   subscriptions: () => [
     HtmlSubscription.onMediaQuery('(min-width: 64rem)', (desktop) =>
@@ -275,9 +327,7 @@ export const UnitWorkspaceNoDeps = Html.component({
 
     const { residentialUnit, memberships } = unit;
     const { name, groupingWord } = residentialUnit;
-    const isAdministrator = memberships.some(
-      ({ role }) => role === 'administrator'
-    );
+    const isAdministrator = isAdministratorOf(access, h.props.unitId);
     const roles = [
       ...new Set(memberships.map(({ role }) => formatRole(role))),
     ].join(' · ');
@@ -371,7 +421,7 @@ export const UnitWorkspaceNoDeps = Html.component({
 
     return Tabs(h, {
       props: {
-        value: model.section,
+        value: h.props.section,
         tabs: adminSections.map(({ value }) => ({ value })),
         orientation: model.desktop ? 'vertical' : 'horizontal',
       },
@@ -484,5 +534,5 @@ export const UnitWorkspaceNoDeps = Html.component({
 });
 
 export const UnitWorkspace = UnitWorkspaceNoDeps.pipe(
-  Component.provide(EnterUnit.layer)
+  Component.provide([EnterUnit.layer, Router.Push.layer, Router.Replace.layer])
 );

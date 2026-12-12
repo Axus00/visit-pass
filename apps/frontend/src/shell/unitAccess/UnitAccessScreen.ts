@@ -10,7 +10,10 @@ import { EmptyState } from '#common/components/PageParts';
 import { SessionUser } from '#domain/Session';
 import { formatUnitAccessError } from '#domain/UnitAccess';
 import { MyAccess } from '#memberships/queries/MyAccess';
-import { UnitWorkspace } from '#shell/workspace/UnitWorkspace';
+import {
+  UnitWorkspace,
+  WorkspaceSection,
+} from '#shell/workspace/UnitWorkspace';
 import { PendingInvitationsFeature } from '#shell/workspace/WorkspaceFeatures';
 
 import { AccessHub, UnitChooser } from './AccessHub.ts';
@@ -26,7 +29,7 @@ export const UnitAccessMessage = UiSchema.TaggedEnum({
 type UnitAccessMessage = typeof UnitAccessMessage.Type;
 
 /**
- * `/app`: loads `MyAccess`, answers pending Invitaciones, auto-enters a lone
+ * `/app` and its section URLs: loads `MyAccess`, answers pending Invitaciones, auto-enters a lone
  * unit once, or renders the chooser / active `UnitWorkspace`.
  */
 export const UnitAccessScreenNoDeps = Html.component({
@@ -35,6 +38,7 @@ export const UnitAccessScreenNoDeps = Html.component({
     organizationId: Schema.NullOr(Schema.String),
     user: SessionUser,
     mobile: Schema.Boolean,
+    section: WorkspaceSection,
   }),
   model: Schema.Struct({
     enteringUnitId: Schema.NullOr(ResidentialUnitId),
@@ -90,7 +94,7 @@ export const UnitAccessScreenNoDeps = Html.component({
   },
   view: (h, model) => {
     const { access } = h.queries;
-    const { organizationId, user, mobile } = h.props;
+    const { organizationId, user, mobile, section } = h.props;
     const hub = <
       C extends View.Children<UnitAccessMessage>,
       D extends View.Children<UnitAccessMessage> = [],
@@ -146,6 +150,7 @@ export const UnitAccessScreenNoDeps = Html.component({
           unitId: activeUnit.residentialUnit._id,
           mobile,
           user,
+          section,
         },
       });
 

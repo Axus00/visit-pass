@@ -19,6 +19,9 @@ export const AppRoute = Route.union({
   SignOut: Route.make('/signout'),
   SignOutCallback: Route.make('/signout-callback'),
   AppHome: Route.make('/app'),
+  AppMemberships: Route.make('/app/membresias'),
+  AppApartments: Route.make('/app/apartamentos'),
+  AppSettings: Route.make('/app/ajustes'),
   Profile: Route.make('/app/perfil'),
   SandboxDefaultError: Route.make('/sandbox/default-error'),
   NotFound: Route.make('/*'),
@@ -30,6 +33,9 @@ export const AppNavigation = Router.navigable(AppRoute);
 export const ProtectedRoute = AppRoute.subset([
   'SignOut',
   'AppHome',
+  'AppMemberships',
+  'AppApartments',
+  'AppSettings',
   'Profile',
 ]);
 export const PublicRoute = AppRoute.subset([

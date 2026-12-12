@@ -36,6 +36,7 @@ import {
 } from '#shell/components/RouteErrorScreen';
 import { ResolvedTheme, Theme } from '#shell/theme/Theme';
 import { UnitAccessScreen } from '#shell/unitAccess/UnitAccessScreen';
+import type { WorkspaceSection } from '#shell/workspace/UnitWorkspace';
 
 import { env } from './env.ts';
 import {
@@ -137,14 +138,20 @@ export const AppNoDeps = Html.component({
       if (isProtectedRoute(route)) {
         if (Predicate.isNull(signedIn)) return spinner(h);
         const { organizationId, user } = signedIn;
+        // One key for every section, so switching sections keeps the
+        // workspace and its subscriptions.
+        const workspace = (section: WorkspaceSection) =>
+          UnitAccessScreen(h, {
+            key: `${AppRoute.AppHome.href()}#${model.routeAttempt}`,
+            fallback,
+            props: { organizationId, user, mobile: model.mobile, section },
+          });
         return ProtectedRoute.match(route, {
           SignOut: () => SignOutPage(h, { key, fallback }),
-          AppHome: () =>
-            UnitAccessScreen(h, {
-              key,
-              fallback,
-              props: { organizationId, user, mobile: model.mobile },
-            }),
+          AppHome: () => workspace('home'),
+          AppMemberships: () => workspace('memberships'),
+          AppApartments: () => workspace('apartments'),
+          AppSettings: () => workspace('settings'),
           Profile: () =>
             ProfilePage(h, { key, fallback, props: { organizationId, user } }),
         });
