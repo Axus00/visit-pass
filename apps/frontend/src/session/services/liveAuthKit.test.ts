@@ -1,4 +1,5 @@
 import type { createClient } from '@workos-inc/authkit-js';
+import * as Predicate from 'effect/Predicate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { liveAuthKit } from './Session.ts';
@@ -7,20 +8,9 @@ type AuthKit = Awaited<ReturnType<typeof createClient>>;
 
 const CLIENT_ID = 'client_test';
 
-const accessToken = (name: string) => {
-  const encode = (value: unknown) =>
-    btoa(JSON.stringify(value))
-      .replaceAll('+', '-')
-      .replaceAll('/', '_')
-      .replaceAll('=', '');
-  return `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({
-    sid: 'session_test',
-    iat: 1_000,
-    exp: 4_600,
-    org_id: 'org_test',
-    name,
-  })}.test-signature`;
-};
+/** A JWT AuthKit reads `sid` and `org_id` from; nothing checks its signature. */
+const ACCESS_TOKEN =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaWQiOiJzZXNzaW9uX3Rlc3QiLCJpYXQiOjEwMDAsImV4cCI6NDYwMCwib3JnX2lkIjoib3JnX3Rlc3QifQ.test-signature';
 
 const user = {
   object: 'user',
@@ -33,10 +23,10 @@ const user = {
 };
 
 /** The backend's reply on the app host: never a refresh token. */
-const appHostReply = (name: string) =>
+const appHostReply = () =>
   Response.json({
     user,
-    access_token: accessToken(name),
+    access_token: ACCESS_TOKEN,
     organization_id: 'org_test',
   });
 
@@ -44,7 +34,7 @@ const fetchMock = vi.fn<typeof fetch>();
 
 const request = (index: number) => {
   const call = fetchMock.mock.calls[index];
-  if (!call) throw new Error(`Missing request ${index}`);
+  if (Predicate.isUndefined(call)) throw new Error(`Missing request ${index}`);
   return new Request(...call);
 };
 
@@ -80,8 +70,8 @@ afterEach(() => {
 describe('liveAuthKit in a build', () => {
   it('signs in, renews and signs out through the page host without holding the refresh token', async () => {
     fetchMock
-      .mockResolvedValueOnce(appHostReply('first'))
-      .mockResolvedValueOnce(appHostReply('renewed'));
+      .mockResolvedValueOnce(appHostReply())
+      .mockResolvedValueOnce(appHostReply());
     signInCallback();
 
     const client = await start({
@@ -125,7 +115,7 @@ describe('liveAuthKit in a build', () => {
   });
 
   it('renews on a reload when the readable marker names this client', async () => {
-    fetchMock.mockResolvedValueOnce(appHostReply('reloaded'));
+    fetchMock.mockResolvedValueOnce(appHostReply());
     document.cookie = `workos-has-session=${CLIENT_ID}`;
 
     const client = await start({
@@ -143,7 +133,7 @@ describe('liveAuthKit in a build', () => {
   });
 
   it('keeps the port of a local production preview', async () => {
-    fetchMock.mockResolvedValueOnce(appHostReply('first'));
+    fetchMock.mockResolvedValueOnce(appHostReply());
     signInCallback();
 
     const client = await start({
@@ -166,7 +156,7 @@ describe('liveAuthKit on the dev server', () => {
     fetchMock.mockResolvedValueOnce(
       Response.json({
         user,
-        access_token: accessToken('first'),
+        access_token: ACCESS_TOKEN,
         refresh_token: 'refresh_test',
         organization_id: 'org_test',
       })

@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as Match from 'effect/Match';
 import * as Predicate from 'effect/Predicate';
+import * as Result from 'effect/Result';
 
 import * as Domain from '../domain';
 
@@ -10,41 +11,13 @@ import * as Domain from '../domain';
 export class WorkOSAuthentication extends Context.Service<
   WorkOSAuthentication,
   {
-    readonly exchangeCode: (args: {
-      readonly code: string;
-      readonly codeVerifier: string;
-    }) => Effect.Effect<Domain.WorkOSReply, Domain.WorkOSUnreachableError>;
-    readonly renew: (args: {
-      readonly refreshToken: string;
-      readonly organizationId: string | undefined;
-    }) => Effect.Effect<Domain.WorkOSReply, Domain.WorkOSUnreachableError>;
+    readonly authenticate: (
+      grant: Domain.WorkOSGrant
+    ) => Effect.Effect<Domain.WorkOSReply, Domain.WorkOSUnreachableError>;
   }
 >()(
   '@repo/backend/confect/modules/signInSessions/application/WorkOSAuthentication'
 ) {}
-
-/**
- * The cookie change for WorkOS's reply: a success sets the new token, a
- * refusal gets `onRefused`.
- */
-const replied = (
-  reply: Domain.WorkOSReply,
-  onRefused: (status: number) => Domain.RefreshTokenChange
-): Domain.AuthenticateOutcome =>
-  Match.valueTags(reply, {
-    Authenticated: ({ body, refreshToken }) => ({
-      _tag: 'WorkOSReplied' as const,
-      status: 200,
-      body,
-      refreshToken: { _tag: 'Set' as const, refreshToken },
-    }),
-    Refused: ({ status, body }) => ({
-      _tag: 'WorkOSReplied' as const,
-      status,
-      body,
-      refreshToken: onRefused(status),
-    }),
-  });
 
 /**
  * Answers AuthKit's authenticate call on the app's own host (ADR 0012). A
@@ -60,51 +33,59 @@ export class SignInSessions extends Context.Service<SignInSessions>()(
       const authenticate = Effect.fn('SignInSessions.authenticate')(function* (
         dto: Domain.AuthenticateDto,
         cookieRefreshToken: string | undefined
-      ) {
-        return yield* Match.value(dto).pipe(
+      ): Effect.fn.Return<Domain.AuthenticateOutcome> {
+        const grant = Match.value(dto).pipe(
           Match.discriminatorsExhaustive('grant_type')({
-            authorization_code: (exchange) =>
-              workOS
-                .exchangeCode({
-                  code: exchange.code,
-                  codeVerifier: exchange.code_verifier,
-                })
-                .pipe(
-                  // A refused code leaves any earlier session's cookie alone.
-                  Effect.map((reply) =>
-                    replied(reply, () => ({ _tag: 'Keep' }))
-                  )
-                ),
-            refresh_token: (renewal) =>
+            authorization_code: (exchange): Domain.WorkOSGrant => ({
+              _tag: 'Code',
+              code: exchange.code,
+              codeVerifier: exchange.code_verifier,
+            }),
+            refresh_token: (renewal): Domain.WorkOSGrant | null =>
               Predicate.isUndefined(cookieRefreshToken)
-                ? Effect.succeed<Domain.AuthenticateOutcome>({
-                    _tag: 'NoRefreshToken',
-                  })
-                : workOS
-                    .renew({
-                      refreshToken: cookieRefreshToken,
-                      organizationId: renewal.organization_id,
-                    })
-                    .pipe(
-                      // AuthKit retries these; any other refusal means the
-                      // token is dead, so the cookie goes with the session.
-                      Effect.map((reply) =>
-                        replied(reply, (status) =>
-                          Domain.AUTHKIT_RETRIED_STATUSES.has(status)
-                            ? { _tag: 'Keep' }
-                            : { _tag: 'Clear' }
-                        )
-                      )
-                    ),
-          }),
-          Effect.catchTag('SignInSessions/WorkOSUnreachableError', (error) =>
-            Effect.logWarning('WorkOS could not be reached', error.cause).pipe(
-              Effect.as<Domain.AuthenticateOutcome>({
-                _tag: 'WorkOSUnreachable',
-              })
-            )
-          )
+                ? null
+                : {
+                    _tag: 'RefreshToken',
+                    refreshToken: cookieRefreshToken,
+                    organizationId: renewal.organization_id,
+                  },
+          })
         );
+        if (Predicate.isNull(grant)) return { _tag: 'NoRefreshToken' };
+
+        const sent = yield* Effect.result(workOS.authenticate(grant));
+        if (Result.isFailure(sent)) {
+          yield* Effect.logWarning(
+            'WorkOS could not be reached',
+            sent.failure.cause
+          );
+          return { _tag: 'WorkOSUnreachable' };
+        }
+
+        return Match.valueTags(sent.success, {
+          Authenticated: ({ body, refreshToken }) => ({
+            _tag: 'WorkOSReplied' as const,
+            status: 200,
+            body,
+            refreshToken: { _tag: 'Set' as const, refreshToken },
+          }),
+          Refused: ({ status, body }) => {
+            // AuthKit retries these statuses with the cookie as it stands. Any
+            // other refused renewal means the token is dead, so the cookie goes
+            // with the session. A refused code leaves an earlier session alone.
+            const isDeadSession =
+              grant._tag === 'RefreshToken' &&
+              !Domain.AUTHKIT_RETRIED_STATUSES.has(status);
+            return {
+              _tag: 'WorkOSReplied' as const,
+              status,
+              body,
+              refreshToken: isDeadSession
+                ? { _tag: 'Clear' as const }
+                : { _tag: 'Keep' as const },
+            };
+          },
+        });
       });
 
       return { authenticate } as const;

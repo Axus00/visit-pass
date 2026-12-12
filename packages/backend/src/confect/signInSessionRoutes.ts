@@ -4,11 +4,7 @@ import * as Match from 'effect/Match';
 import * as Option from 'effect/Option';
 import * as Predicate from 'effect/Predicate';
 import * as Schema from 'effect/Schema';
-import {
-  HttpRouter,
-  type HttpServerRequest,
-  HttpServerResponse,
-} from 'effect/http';
+import { HttpRouter, HttpServerResponse } from 'effect/http';
 
 import { env } from '#convex/_generated/server';
 
@@ -51,24 +47,6 @@ const errorReply = (status: number, error: string, description: string) =>
     { status, headers: NO_STORE }
   );
 
-/**
- * A cross-site page can only send JSON after a CORS preflight it never
- * passes, and `Sec-Fetch-Site` stops a same-site page on another host.
- * SameSite=Strict keeps the cookie off cross-site requests besides. A browser
- * too old for `Sec-Fetch-Site` sends none.
- */
-const checkIsSameOriginJson = (
-  request: HttpServerRequest.HttpServerRequest
-) => {
-  const contentType = request.headers['content-type'] ?? '';
-  const fetchSite = request.headers['sec-fetch-site'];
-  const isJson =
-    contentType.split(';')[0]?.trim().toLowerCase() === 'application/json';
-  const isSameOrigin =
-    Predicate.isUndefined(fetchSite) || fetchSite === 'same-origin';
-  return isJson && isSameOrigin;
-};
-
 const authenticateRoute = HttpRouter.add(
   'POST',
   '/user_management/authenticate',
@@ -76,7 +54,18 @@ const authenticateRoute = HttpRouter.add(
     Effect.gen(function* () {
       const signInSessions = yield* SignInSessions.SignInSessions;
 
-      if (!checkIsSameOriginJson(request))
+      // A cross-site page can only send JSON after a CORS preflight it never
+      // passes, and `Sec-Fetch-Site` stops a same-site page on another host.
+      // SameSite=Strict keeps the cookie off cross-site requests besides. A
+      // browser too old for `Sec-Fetch-Site` sends none.
+      const contentType = request.headers['content-type'] ?? '';
+      const fetchSite = request.headers['sec-fetch-site'];
+      const isJson =
+        contentType.split(';')[0]?.trim().toLowerCase() === 'application/json';
+      const isSameOrigin =
+        Predicate.isUndefined(fetchSite) || fetchSite === 'same-origin';
+      const isSameOriginJson = isJson && isSameOrigin;
+      if (!isSameOriginJson)
         return errorReply(403, 'forbidden', 'Cross-site request refused.');
 
       const decoded = yield* request.json.pipe(
@@ -141,22 +130,19 @@ const authenticateRoute = HttpRouter.add(
     })
 );
 
-/** Sends a WorkOS page request on to WorkOS with the same query. */
-const workOSRedirect = (
-  request: HttpServerRequest.HttpServerRequest,
-  path: string
-) => {
-  const { search } = new URL(request.url, WORKOS_API_ORIGIN);
-  return HttpServerResponse.redirect(`${WORKOS_API_ORIGIN}${path}${search}`, {
-    headers: NO_STORE,
-  });
-};
-
 const authorizeRoute = HttpRouter.add(
   'GET',
   '/user_management/authorize',
-  (request) =>
-    Effect.succeed(workOSRedirect(request, '/user_management/authorize'))
+  (request) => {
+    // WorkOS's own sign-in page, with the same query.
+    const { search } = new URL(request.url, WORKOS_API_ORIGIN);
+    return Effect.succeed(
+      HttpServerResponse.redirect(
+        `${WORKOS_API_ORIGIN}/user_management/authorize${search}`,
+        { headers: NO_STORE }
+      )
+    );
+  }
 );
 
 /**
@@ -173,12 +159,18 @@ const logoutRoute = HttpRouter.add(
       Predicate.isUndefined(fetchSite) ||
       fetchSite === 'same-origin' ||
       fetchSite === 'none';
+    if (!isFromThisApp)
+      return Effect.succeed(
+        errorReply(403, 'forbidden', 'Cross-site request refused.')
+      );
+    const { search } = new URL(request.url, WORKOS_API_ORIGIN);
     return Effect.succeed(
-      isFromThisApp
-        ? expireSessionCookies(
-            workOSRedirect(request, '/user_management/sessions/logout')
-          )
-        : errorReply(403, 'forbidden', 'Cross-site request refused.')
+      expireSessionCookies(
+        HttpServerResponse.redirect(
+          `${WORKOS_API_ORIGIN}/user_management/sessions/logout${search}`,
+          { headers: NO_STORE }
+        )
+      )
     );
   }
 );

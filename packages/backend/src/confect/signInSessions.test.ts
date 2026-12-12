@@ -1,5 +1,6 @@
 import { describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
+import * as Predicate from 'effect/Predicate';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 import * as TestConfect from './test.setup';
@@ -31,17 +32,20 @@ const workOSReplies = (status: number, body: Record<string, unknown>) =>
 
 const sentToWorkOS = async (index = 0) => {
   const call = workOSFetch.mock.calls[index];
-  if (!call) throw new Error(`WorkOS got no call ${index}`);
+  if (Predicate.isUndefined(call))
+    throw new Error(`WorkOS got no call ${index}`);
   const request = new Request(...call);
   const body: unknown = await request.json();
   return { url: request.url, body };
 };
 
-const fetchRoute = (path: string, init?: RequestInit) =>
-  Effect.gen(function* () {
-    const confect = yield* TestConfect.TestConfect;
-    return yield* confect.fetch(path, init);
-  }).pipe(Effect.provide(TestConfect.layer));
+const fetchRoute = Effect.fnUntraced(function* (
+  path: string,
+  init?: RequestInit
+) {
+  const confect = yield* TestConfect.TestConfect;
+  return yield* confect.fetch(path, init);
+}, Effect.provide(TestConfect.layer));
 
 /** AuthKit's own call: same-origin JSON, with the browser's cookies. */
 const authenticate = (

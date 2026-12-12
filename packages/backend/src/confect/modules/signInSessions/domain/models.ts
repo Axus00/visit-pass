@@ -52,6 +52,19 @@ export type ErrorReplyBody = {
   readonly error_description: string;
 };
 
+/** What the backend sends WorkOS to authenticate. */
+export type WorkOSGrant =
+  | {
+      readonly _tag: 'Code';
+      readonly code: string;
+      readonly codeVerifier: string;
+    }
+  | {
+      readonly _tag: 'RefreshToken';
+      readonly refreshToken: string;
+      readonly organizationId: string | undefined;
+    };
+
 /** WorkOS's answer to an authenticate call. */
 export type WorkOSReply =
   | {

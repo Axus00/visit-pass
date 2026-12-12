@@ -1,5 +1,4 @@
 import {
-  type AuthenticationResponse,
   BadRequestException,
   ConflictException,
   GenericServerException,
@@ -10,6 +9,7 @@ import {
 } from '@workos-inc/node/worker';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
+import * as Match from 'effect/Match';
 import * as Predicate from 'effect/Predicate';
 
 import { env } from '#convex/_generated/server';
@@ -20,30 +20,6 @@ import * as Domain from '../domain';
 
 /** Gives up well before Convex's HTTP action limit, so AuthKit sees a retryable status. */
 const AUTHENTICATE_TIMEOUT_MILLIS = 15_000;
-
-/** AuthKit's wire shape of WorkOS's answer, which the SDK reads into camelCase. */
-const toAuthKitReplyBody = (response: AuthenticationResponse) => ({
-  user: {
-    object: response.user.object,
-    id: response.user.id,
-    email: response.user.email,
-    email_verified: response.user.emailVerified,
-    profile_picture_url: response.user.profilePictureUrl,
-    name: response.user.name,
-    first_name: response.user.firstName,
-    last_name: response.user.lastName,
-    last_sign_in_at: response.user.lastSignInAt,
-    locale: response.user.locale,
-    created_at: response.user.createdAt,
-    updated_at: response.user.updatedAt,
-    external_id: response.user.externalId,
-    metadata: response.user.metadata,
-  },
-  access_token: response.accessToken,
-  organization_id: response.organizationId,
-  authentication_method: response.authenticationMethod,
-  impersonator: response.impersonator,
-});
 
 const refused = (
   status: number,
@@ -75,44 +51,22 @@ const toRefusal = (cause: unknown): Domain.WorkOSReply | null => {
     cause instanceof UnprocessableEntityException ||
     cause instanceof BadRequestException;
   if (isStatusException) {
-    const code =
-      Predicate.hasProperty(cause, 'code') && Predicate.isString(cause.code)
-        ? cause.code
-        : 'workos_error';
-    return refused(cause.status, code, cause.message);
+    const hasErrorCode =
+      Predicate.hasProperty(cause, 'code') && Predicate.isString(cause.code);
+    return refused(
+      cause.status,
+      hasErrorCode ? cause.code : 'workos_error',
+      cause.message
+    );
   }
-  const pageStatus =
-    cause instanceof Error &&
-    Predicate.hasProperty(cause.cause, 'rawStatus') &&
-    Predicate.isNumber(cause.cause.rawStatus)
-      ? cause.cause.rawStatus
-      : null;
-  return Predicate.isNull(pageStatus)
-    ? null
-    : refused(
-        pageStatus,
-        'server_error',
-        'WorkOS answered with an error page.'
-      );
+  const parseError = cause instanceof Error ? cause.cause : undefined;
+  const pageStatus = Predicate.hasProperty(parseError, 'rawStatus')
+    ? parseError.rawStatus
+    : undefined;
+  return Predicate.isNumber(pageStatus)
+    ? refused(pageStatus, 'server_error', 'WorkOS answered with an error page.')
+    : null;
 };
-
-/** Strips the refresh token from a success, or reads WorkOS's refusal. */
-const toWorkOSReply = <E>(
-  call: Effect.Effect<AuthenticationResponse, WorkOS.WorkOSError, E>
-) =>
-  call.pipe(
-    Effect.map((response): Domain.WorkOSReply => ({
-      _tag: 'Authenticated',
-      body: toAuthKitReplyBody(response),
-      refreshToken: response.refreshToken,
-    })),
-    Effect.catch((error) => {
-      const refusal = toRefusal(error.cause);
-      return Predicate.isNull(refusal)
-        ? Effect.fail(new Domain.WorkOSUnreachableError({ cause: error.cause }))
-        : Effect.succeed(refusal);
-    })
-  );
 
 /**
  * Authenticates with WorkOS through its SDK as a confidential client, with the
@@ -126,28 +80,64 @@ export const workOSAuthenticationLayer = Layer.effect(
     const clientId = env.WORKOS_CLIENT_ID;
 
     return Application.WorkOSAuthentication.of({
-      exchangeCode: ({ code, codeVerifier }) =>
-        toWorkOSReply(
-          workos.use((client) =>
-            client.userManagement.authenticateWithCode({
-              clientId,
-              code,
-              codeVerifier,
+      authenticate: (grant) =>
+        workos
+          .use((client) =>
+            Match.valueTags(grant, {
+              Code: ({ code, codeVerifier }) =>
+                client.userManagement.authenticateWithCode({
+                  clientId,
+                  code,
+                  codeVerifier,
+                }),
+              RefreshToken: ({ refreshToken, organizationId }) =>
+                client.userManagement.authenticateWithRefreshToken({
+                  clientId,
+                  refreshToken,
+                  ...(Predicate.isUndefined(organizationId)
+                    ? {}
+                    : { organizationId }),
+                }),
             })
           )
-        ),
-      renew: ({ refreshToken, organizationId }) =>
-        toWorkOSReply(
-          workos.use((client) =>
-            client.userManagement.authenticateWithRefreshToken({
-              clientId,
-              refreshToken,
-              ...(Predicate.isUndefined(organizationId)
-                ? {}
-                : { organizationId }),
+          .pipe(
+            // AuthKit reads WorkOS's snake_case answer, which the SDK read into
+            // camelCase. The refresh token leaves the body here.
+            Effect.map((response): Domain.WorkOSReply => ({
+              _tag: 'Authenticated',
+              refreshToken: response.refreshToken,
+              body: {
+                user: {
+                  object: response.user.object,
+                  id: response.user.id,
+                  email: response.user.email,
+                  email_verified: response.user.emailVerified,
+                  profile_picture_url: response.user.profilePictureUrl,
+                  name: response.user.name,
+                  first_name: response.user.firstName,
+                  last_name: response.user.lastName,
+                  last_sign_in_at: response.user.lastSignInAt,
+                  locale: response.user.locale,
+                  created_at: response.user.createdAt,
+                  updated_at: response.user.updatedAt,
+                  external_id: response.user.externalId,
+                  metadata: response.user.metadata,
+                },
+                access_token: response.accessToken,
+                organization_id: response.organizationId,
+                authentication_method: response.authenticationMethod,
+                impersonator: response.impersonator,
+              },
+            })),
+            Effect.catch((error) => {
+              const refusal = toRefusal(error.cause);
+              return Predicate.isNull(refusal)
+                ? Effect.fail(
+                    new Domain.WorkOSUnreachableError({ cause: error.cause })
+                  )
+                : Effect.succeed(refusal);
             })
-          )
-        ),
+          ),
     });
   })
 ).pipe(
