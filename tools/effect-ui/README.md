@@ -55,6 +55,7 @@ FIXTURE_COMMIT=<fixture commit from contract.md>
 SCRATCH=.cache/effect-ui/baseline-src
 rm -rf "$SCRATCH" && mkdir -p "$SCRATCH"
 git archive "$FIXTURE_COMMIT" | tar -x -C "$SCRATCH"
+git -C "$SCRATCH" init -q
 (cd "$SCRATCH" && pnpm install --frozen-lockfile --offline)
 (cd "$SCRATCH/apps/frontend" && pnpm exec vite build --config ../../tools/effect-ui/react/vite.config.mts --mode fixture)
 (cd "$SCRATCH/apps/frontend" && VISIT_PASS_FIXTURE_PORT=4318 pnpm exec vite preview --config ../../tools/effect-ui/react/vite.config.mts --mode fixture) &
@@ -62,4 +63,4 @@ git archive "$FIXTURE_COMMIT" | tar -x -C "$SCRATCH"
 node tools/effect-ui/seal.mjs "$SCRATCH/.cache/effect-ui/before"
 ```
 
-The scratch copy has no `.env.local`, and the fixture build needs none.
+The scratch copy has no `.env.local`, and the fixture build needs none. `git init` gives it its own repository boundary: inside the checkout, whose `.gitignore` covers `.cache`, Tailwind would scan a different set of sources and emit a different stylesheet. With it, the rebuilt `react-fixture-dist` is byte-identical to the one built in the checkout.
