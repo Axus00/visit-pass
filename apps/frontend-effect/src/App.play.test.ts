@@ -8,7 +8,7 @@ import * as Result from 'effect/Result';
 import * as Stream from 'effect/Stream';
 import * as SubscriptionRef from 'effect/SubscriptionRef';
 import { Component, Router } from 'effect/ui';
-import { HtmlPlay } from 'effect/ui/html/testing';
+import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing';
 import { Toaster } from 'effect/ui/kit';
 import { Locator, TestHost } from 'effect/ui/testing';
 
@@ -47,67 +47,78 @@ const signedIn = (userId: string, organizationId: string | null) => ({
   convexAuthenticated: true,
 });
 
-const harnessLayer = Layer.effectContext(
-  Effect.gen(function* () {
-    const state =
-      yield* SubscriptionRef.make<SessionState>(initialSessionState);
-    const opened: Array<string> = [];
-    const open = new Set<string>();
-    let next = 0;
+/**
+ * `accessDefects` makes that many first `myAccess` subscriptions push an
+ * untyped `WebSocketClientError`, as a server bug would.
+ */
+const harnessLayer = (options: { readonly accessDefects: number }) =>
+  Layer.effectContext(
+    Effect.gen(function* () {
+      const state =
+        yield* SubscriptionRef.make<SessionState>(initialSessionState);
+      const opened: Array<string> = [];
+      const open = new Set<string>();
+      let next = 0;
+      let accessDefects = options.accessDefects;
 
-    const reactiveQueryResult = (ref: Ref.Any) => {
-      const name = Ref.getConvexFunctionName(ref);
-      const value = name === 'memberships:myAccess' ? null : [];
-      return Stream.unwrap(
-        Effect.acquireRelease(
-          Effect.sync(() => {
-            next += 1;
-            const id = `${name}#${next}`;
-            opened.push(id);
-            open.add(id);
-            return id;
-          }),
-          (id) => Effect.sync(() => open.delete(id))
-        ).pipe(
-          Effect.as(
-            Stream.concat(Stream.succeed(Result.succeed(value)), Stream.never)
-          )
-        )
-      ).pipe(Stream.scoped);
-    };
+      const reactiveQueryResult = (ref: Ref.Any) => {
+        const name = Ref.getConvexFunctionName(ref);
+        const isAccess = name === 'memberships:myAccess';
+        const isDefect = isAccess && accessDefects > 0;
+        if (isDefect) accessDefects -= 1;
+        const value = isDefect
+          ? Result.fail(
+              new WebSocketClient.WebSocketClientError({
+                cause: new Error('Server Error'),
+              })
+            )
+          : Result.succeed(isAccess ? null : []);
+        return Stream.unwrap(
+          Effect.acquireRelease(
+            Effect.sync(() => {
+              next += 1;
+              const id = `${name}#${next}`;
+              opened.push(id);
+              open.add(id);
+              return id;
+            }),
+            (id) => Effect.sync(() => open.delete(id))
+          ).pipe(Effect.as(Stream.concat(Stream.succeed(value), Stream.never)))
+        ).pipe(Stream.scoped);
+      };
 
-    const client = {
-      url: 'https://test.convex.cloud',
-      setAuth: () => Effect.void,
-      reactiveQueryResult,
-    } as unknown as WebSocketClient.WebSocketClient;
+      const client = {
+        url: 'https://test.convex.cloud',
+        setAuth: () => Effect.void,
+        reactiveQueryResult,
+      } as unknown as WebSocketClient.WebSocketClient;
 
-    const session = Session.of({
-      changes: SubscriptionRef.changes(state),
-      get: SubscriptionRef.get(state),
-      signIn: () => Effect.void,
-      signUp: () => Effect.void,
-      signOut: () => Effect.void,
-      switchToOrganization: () => Effect.void,
-    });
+      const session = Session.of({
+        changes: SubscriptionRef.changes(state),
+        get: SubscriptionRef.get(state),
+        signIn: () => Effect.void,
+        signUp: () => Effect.void,
+        signOut: () => Effect.void,
+        switchToOrganization: () => Effect.void,
+      });
 
-    return Context.make(WebSocketClient.WebSocketClient, client).pipe(
-      Context.add(Session, session),
-      Context.add(Harness, {
-        setSession: (next) => SubscriptionRef.set(state, next),
-        opened: () => [...opened],
-        open: () => [...open].sort(),
-      })
-    );
-  })
-);
+      return Context.make(WebSocketClient.WebSocketClient, client).pipe(
+        Context.add(Session, session),
+        Context.add(Harness, {
+          setSession: (next) => SubscriptionRef.set(state, next),
+          opened: () => [...opened],
+          open: () => [...open].sort(),
+        })
+      );
+    })
+  );
 
 const AppUnderTest = SessionHost.pipe(
   Component.provide([Toaster.layer, Router.Replace.layer])
 );
 
-const atUrl = (url: string) =>
-  harnessLayer.pipe(
+const atUrl = (url: string, options = { accessDefects: 0 }) =>
+  harnessLayer(options).pipe(
     Layer.provideMerge(Router.memory({ routes: AppRoute, url })),
     Layer.provideMerge(TestHost.layer())
   );
@@ -197,6 +208,43 @@ layer(atUrl('/app'), { buildPerTest: true })('App gate', (it) => {
           .toExist();
         const router = yield* Router.Router;
         assert.strictEqual(router.location().url, '/signin?returnTo=%2Fapp');
+      })
+  );
+});
+
+layer(atUrl('/sandbox/foundation', { accessDefects: 1 }), {
+  buildPerTest: true,
+})('Route error', (it) => {
+  it.effect(
+    'shows the route error screen for a dead live query and subscribes again on retry',
+    () =>
+      Effect.gen(function* () {
+        const harness = yield* Harness;
+        const play = yield* HtmlPlay.make(AppUnderTest, Router.props(AppRoute));
+        yield* harness.setSession(signedIn('user_ana', null));
+
+        // The untyped failure ends the stream and fails the page, which the
+        // root replaces with the route error screen. Nothing stays open.
+        yield* play
+          .expect(HtmlLocator.role('heading', { name: 'Algo salió mal' }))
+          .toExist();
+        yield* play.expect(probe('access')).toBeAbsent();
+        assert.deepStrictEqual(harness.opened(), ['memberships:myAccess#1']);
+        assert.deepStrictEqual(harness.open(), []);
+
+        // Retrying remounts the page, which subscribes again.
+        yield* play.click(
+          HtmlLocator.role('button', { name: 'Intentar de nuevo' })
+        );
+        yield* play.expect(probe('access')).toHaveText('syncing');
+        yield* play
+          .expect(HtmlLocator.role('heading', { name: 'Algo salió mal' }))
+          .toBeAbsent();
+        assert.deepStrictEqual(harness.opened(), [
+          'memberships:myAccess#1',
+          'memberships:myAccess#2',
+        ]);
+        assert.deepStrictEqual(harness.open(), ['memberships:myAccess#2']);
       })
   );
 });

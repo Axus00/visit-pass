@@ -30,6 +30,17 @@ export const FoundationProbeMessage = UiSchema.TaggedEnum({
   SettledEnterUnit: { outcome: Schema.String },
   ClickedProbeMutation: {},
   SettledProbeMutation: { outcome: Schema.String },
+  ChangedInviteEmail: { email: Schema.String },
+  ClickedInvite: {},
+  SettledInvite: {
+    outcome: Schema.String,
+    membershipId: Schema.NullOr(Schema.String),
+  },
+  ClickedAccept: { membershipId: Schema.String },
+  SettledAccept: { outcome: Schema.String },
+  ChangedRevokeMembershipId: { membershipId: Schema.String },
+  ClickedRevoke: {},
+  SettledRevoke: { outcome: Schema.String },
 });
 
 const describeFailure = (error: unknown): string =>
@@ -109,6 +120,95 @@ export class ProbeMutation extends Command.Service<ProbeMutation>()(
   );
 }
 
+/**
+ * Invites `email` to the active unit as Portero, as the Administrador's
+ * invite dialog does. Worktree deployments send no email.
+ */
+export class InviteGatekeeper extends Command.Service<InviteGatekeeper>()(
+  'sandbox/InviteGatekeeper',
+  { args: { email: Schema.String }, success: FoundationProbeMessage }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* WebSocketClient.WebSocketClient;
+      return ({ email }) =>
+        Confect.mutation(refs.public.memberships.invite, {
+          name: 'Persona invitada',
+          email,
+          role: 'gatekeeper',
+        }).pipe(
+          Effect.match({
+            onFailure: (error) =>
+              FoundationProbeMessage.SettledInvite({
+                outcome: describeFailure(error),
+                membershipId: null,
+              }),
+            onSuccess: (membershipId) =>
+              FoundationProbeMessage.SettledInvite({
+                outcome: 'invited',
+                membershipId,
+              }),
+          }),
+          Effect.provideService(WebSocketClient.WebSocketClient, client)
+        );
+    })
+  );
+}
+
+/** Accepts one of the caller's pending Invitaciones, as "Aceptar" does. */
+export class AcceptInvitation extends Command.Service<AcceptInvitation>()(
+  'sandbox/AcceptInvitation',
+  { args: { membershipId: Schema.String }, success: FoundationProbeMessage }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* WebSocketClient.WebSocketClient;
+      return ({ membershipId }) =>
+        Confect.mutation(refs.public.memberships.accept, {
+          membershipId: membershipId as never,
+        }).pipe(
+          Effect.match({
+            onFailure: (error) =>
+              FoundationProbeMessage.SettledAccept({
+                outcome: describeFailure(error),
+              }),
+            onSuccess: () =>
+              FoundationProbeMessage.SettledAccept({ outcome: 'accepted' }),
+          }),
+          Effect.provideService(WebSocketClient.WebSocketClient, client)
+        );
+    })
+  );
+}
+
+/** Revokes a Membresía of the active unit, as the Administrador's "Revocar" does. */
+export class RevokeMembership extends Command.Service<RevokeMembership>()(
+  'sandbox/RevokeMembership',
+  { args: { membershipId: Schema.String }, success: FoundationProbeMessage }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* WebSocketClient.WebSocketClient;
+      return ({ membershipId }) =>
+        Confect.mutation(refs.public.memberships.revoke, {
+          membershipId: membershipId as never,
+        }).pipe(
+          Effect.match({
+            onFailure: (error) =>
+              FoundationProbeMessage.SettledRevoke({
+                outcome: describeFailure(error),
+              }),
+            onSuccess: () =>
+              FoundationProbeMessage.SettledRevoke({
+                outcome: 'revoked',
+              }),
+          }),
+          Effect.provideService(WebSocketClient.WebSocketClient, client)
+        );
+    })
+  );
+}
+
 const describeLive = <A, E>(
   result: AsyncResult.AsyncResult<Result.Result<A, E>, never>,
   describe: (value: A) => string
@@ -124,9 +224,11 @@ const describeLive = <A, E>(
 /**
  * `/sandbox/foundation`, development only: the Effect UI foundation's probe.
  * It shows the session, the live `myAccess` and `apartments.list` queries,
- * enters a unit (ensureUnitAccess, then the Organization switch) and runs a
- * mutation that fails with a typed error. Every line has a `data-probe`
- * attribute for the live smoke test.
+ * enters a unit (ensureUnitAccess, then the Organization switch), runs a
+ * mutation that fails with a typed error, and invites, accepts and revokes a
+ * Portero so a live smoke can move a person into a unit. Every line has a
+ * `data-probe` attribute for the live smoke. A switch to another Organization
+ * remounts the page under a fresh query cache, so its outcome lines restart.
  */
 export const FoundationProbePageNoDeps = Html.component({
   name: 'FoundationProbePage',
@@ -134,6 +236,11 @@ export const FoundationProbePageNoDeps = Html.component({
     session: SessionState,
     enterOutcome: Schema.String,
     mutationOutcome: Schema.String,
+    inviteEmail: Schema.String,
+    inviteOutcome: Schema.String,
+    revokeMembershipId: Schema.String,
+    acceptOutcome: Schema.String,
+    revokeOutcome: Schema.String,
   }),
   message: FoundationProbeMessage,
   queries: {
@@ -150,6 +257,11 @@ export const FoundationProbePageNoDeps = Html.component({
     session: initialSessionState,
     enterOutcome: 'idle',
     mutationOutcome: 'idle',
+    inviteEmail: '',
+    inviteOutcome: 'idle',
+    revokeMembershipId: '',
+    acceptOutcome: 'idle',
+    revokeOutcome: 'idle',
   }),
   update: {
     ChangedSession: ($, { session }) => $.evolve({ session }),
@@ -173,6 +285,33 @@ export const FoundationProbePageNoDeps = Html.component({
     },
     SettledProbeMutation: ($, { outcome }) =>
       $.evolve({ mutationOutcome: outcome }),
+    ChangedInviteEmail: ($, { email }) => $.evolve({ inviteEmail: email }),
+    ClickedInvite: ($) =>
+      $.evolve({ inviteOutcome: 'pending' }).run(
+        InviteGatekeeper.make({ email: $.model.inviteEmail })
+      ),
+    SettledInvite: ($, { outcome, membershipId }) =>
+      $.evolve({
+        inviteOutcome: outcome,
+        revokeMembershipId: membershipId ?? $.model.revokeMembershipId,
+      }),
+    ClickedAccept: ($, { membershipId }) =>
+      $.evolve({ acceptOutcome: 'pending' }).run(
+        AcceptInvitation.make({ membershipId })
+      ),
+    SettledAccept: ($, { outcome }) => $.evolve({ acceptOutcome: outcome }),
+    ChangedRevokeMembershipId: ($, { membershipId }) =>
+      $.evolve({ revokeMembershipId: membershipId }),
+    ClickedRevoke: ($) => {
+      const membershipId = $.model.revokeMembershipId.trim();
+      if (membershipId === '')
+        return $.evolve({ revokeOutcome: 'nothing-to-revoke' });
+
+      return $.evolve({ revokeOutcome: 'pending' }).run(
+        RevokeMembership.make({ membershipId })
+      );
+    },
+    SettledRevoke: ($, { outcome }) => $.evolve({ revokeOutcome: outcome }),
   },
   subscriptions: () => [
     Subscription.make(
@@ -185,12 +324,14 @@ export const FoundationProbePageNoDeps = Html.component({
   view: (h, model) => {
     const user = sessionUser(model.session);
     const access = h.queries.access;
-    const units =
+    const myAccess =
       AsyncResult.isSuccess(access) &&
       Result.isSuccess(access.value) &&
       Predicate.isNotNull(access.value.success)
-        ? access.value.success.units
-        : [];
+        ? access.value.success
+        : null;
+    const units = myAccess?.units ?? [];
+    const pendingInvitations = myAccess?.pendingInvitations ?? [];
     const line = (probe: string, text: string) =>
       h.p.attr('data-probe', probe).children(text);
 
@@ -217,20 +358,40 @@ export const FoundationProbePageNoDeps = Html.component({
           )
         ),
         h.ul.children(
-          units.map(({ residentialUnit }) =>
-            h.li.key(residentialUnit._id).children(
+          pendingInvitations.map(({ _id, residentialUnit }) =>
+            h.li.key(_id).children(
               Button(h, { variant: 'outline', size: 'sm' })
-                .attrs({
-                  'data-probe-unit': residentialUnit.externalOrganizationId,
-                })
+                .attrs({ 'data-probe-accept': residentialUnit.name })
                 .on(
                   'click',
-                  FoundationProbeMessage.ClickedEnterUnit({
-                    residentialUnitId: residentialUnit._id,
-                  })
+                  FoundationProbeMessage.ClickedAccept({ membershipId: _id })
                 )
-                .children(`Entrar ${residentialUnit.name}`)
+                .children(`Aceptar ${residentialUnit.name}`)
             )
+          )
+        ),
+        line('accept', `accept:${model.acceptOutcome}`),
+        h.ul.children(
+          units.map(({ residentialUnit, memberships }) =>
+            h.li
+              .key(residentialUnit._id)
+              .attr(
+                'data-probe-memberships',
+                memberships.map(({ _id }) => _id).join(',')
+              )
+              .children(
+                Button(h, { variant: 'outline', size: 'sm' })
+                  .attrs({
+                    'data-probe-unit': residentialUnit.externalOrganizationId,
+                  })
+                  .on(
+                    'click',
+                    FoundationProbeMessage.ClickedEnterUnit({
+                      residentialUnitId: residentialUnit._id,
+                    })
+                  )
+                  .children(`Entrar ${residentialUnit.name}`)
+              )
           )
         ),
         line('enter', `enter:${model.enterOutcome}`),
@@ -249,7 +410,38 @@ export const FoundationProbePageNoDeps = Html.component({
           .attr('data-probe', 'mutation-button')
           .on('click', FoundationProbeMessage.ClickedProbeMutation())
           .children('Probar mutación'),
-        line('mutation', `mutation:${model.mutationOutcome}`)
+        line('mutation', `mutation:${model.mutationOutcome}`),
+        h.input
+          .attrs({
+            'data-probe': 'invite-email',
+            type: 'email',
+            'aria-label': 'Correo a invitar',
+          })
+          .value(model.inviteEmail)
+          .on('input', ({ value }) =>
+            FoundationProbeMessage.ChangedInviteEmail({ email: value })
+          ),
+        Button(h, { variant: 'secondary', size: 'sm' })
+          .attr('data-probe', 'invite-button')
+          .on('click', FoundationProbeMessage.ClickedInvite())
+          .children('Invitar Portero'),
+        line('invite', `invite:${model.inviteOutcome}`),
+        h.input
+          .attrs({
+            'data-probe': 'revoke-membership-id',
+            'aria-label': 'Membresía a revocar',
+          })
+          .value(model.revokeMembershipId)
+          .on('input', ({ value }) =>
+            FoundationProbeMessage.ChangedRevokeMembershipId({
+              membershipId: value,
+            })
+          ),
+        Button(h, { variant: 'secondary', size: 'sm' })
+          .attr('data-probe', 'revoke-button')
+          .on('click', FoundationProbeMessage.ClickedRevoke())
+          .children('Revocar Membresía'),
+        line('revoke', `revoke:${model.revokeOutcome}`)
       );
   },
 });
@@ -260,7 +452,10 @@ export const FoundationProbePage = FoundationProbePageNoDeps.pipe(
       MyAccess.layer,
       ApartmentList.layer,
       EnterUnit.layer,
-      ProbeMutation.layer
+      ProbeMutation.layer,
+      InviteGatekeeper.layer,
+      AcceptInvitation.layer,
+      RevokeMembership.layer
     )
   )
 );
