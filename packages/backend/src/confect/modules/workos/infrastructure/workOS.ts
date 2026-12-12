@@ -330,25 +330,34 @@ export const workOSLayerNoDeps = Layer.effect(
             )
             .pipe(
               Effect.map(toExternalInvitation),
-              Effect.catch((error) => {
-                // A refusal is a 4xx; auth, rate limits and outages are retried.
-                const status = Predicate.hasProperty(error.cause, 'status')
-                  ? error.cause.status
-                  : undefined;
-                const isRefusal =
-                  Predicate.isNumber(status) &&
-                  status >= 400 &&
-                  status < 500 &&
-                  status !== 401 &&
-                  status !== 429;
+              // WorkOS refuses someone already in the organization. Only a
+              // confirmed membership explains a failure; anything else fails.
+              Effect.catch((error) =>
+                Effect.gen(function* () {
+                  const user = yield* getOneUserByEmail(args.email);
+                  const memberships = Predicate.isNull(user)
+                    ? null
+                    : yield* workos.use((client) =>
+                        client.userManagement.listOrganizationMemberships({
+                          userId: user.id,
+                          organizationId: args.externalOrganizationId,
+                          statuses: ['active', 'inactive', 'pending'],
+                        })
+                      );
+                  const isMember =
+                    Predicate.isNotNull(memberships) &&
+                    memberships.data.length > 0;
 
-                if (!isRefusal) return Effect.fail(error);
+                  if (!isMember) return yield* error;
 
-                return Effect.logInfo(
-                  '[WorkOSService.invitations.send] WorkOS refused the invitation',
-                  { cause: error.cause }
-                ).pipe(Effect.as(null));
-              })
+                  yield* Effect.logInfo(
+                    '[WorkOSService.invitations.send] WorkOS refused to invite a member',
+                    { cause: error.cause }
+                  );
+
+                  return null;
+                })
+              )
             );
         }),
         getOne: Effect.fn('WorkOSService.invitations.getOne')(function* (args) {

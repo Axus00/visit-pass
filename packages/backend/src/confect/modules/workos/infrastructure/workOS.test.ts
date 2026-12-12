@@ -282,7 +282,7 @@ describe('WorkOSService.organizationMemberships.grant', () => {
 });
 
 describe('WorkOSService.invitations', () => {
-  it.effect('answers null when WorkOS refuses to invite', () =>
+  it.effect('answers null when WorkOS refuses to invite a member', () =>
     Effect.gen(function* () {
       const workos = yield* Application.WorkOSService;
 
@@ -297,39 +297,46 @@ describe('WorkOSService.invitations', () => {
       Effect.provide(
         makeWorkOSServiceLayer({
           sendInvitation: () =>
-            Promise.reject(
-              Object.assign(new Error('user is already a member'), {
-                status: 400,
-              })
-            ),
+            Promise.reject(new Error('user is already a member')),
+          listUsers: () =>
+            Promise.resolve({
+              data: [{ id: 'user_rosa', email: 'rosa@example.test' }],
+            }),
+          listOrganizationMemberships: () =>
+            Promise.resolve({ data: [{ id: 'om_1', status: 'active' }] }),
         })
       )
     )
   );
 
-  it.effect('fails when WorkOS cannot be reached, so the caller retries', () =>
-    Effect.gen(function* () {
-      const workos = yield* Application.WorkOSService;
+  it.effect(
+    'fails when the refused invitee is not a member, so the caller retries',
+    () =>
+      Effect.gen(function* () {
+        const workos = yield* Application.WorkOSService;
 
-      const result = yield* Effect.result(
-        workos.invitations.send({
-          email: 'rosa@example.test',
-          externalOrganizationId: 'org_north',
-          expiresInDays: 30,
-        })
-      );
+        const result = yield* Effect.result(
+          workos.invitations.send({
+            email: 'rosa@example.test',
+            externalOrganizationId: 'org_north',
+            expiresInDays: 30,
+          })
+        );
 
-      EffectVitestUtils.assertTrue(Result.isFailure(result));
-    }).pipe(
-      Effect.provide(
-        makeWorkOSServiceLayer({
-          sendInvitation: () =>
-            Promise.reject(
-              Object.assign(new Error('service unavailable'), { status: 503 })
-            ),
-        })
+        EffectVitestUtils.assertTrue(Result.isFailure(result));
+      }).pipe(
+        Effect.provide(
+          makeWorkOSServiceLayer({
+            sendInvitation: () =>
+              Promise.reject(new Error('request timed out')),
+            listUsers: () =>
+              Promise.resolve({
+                data: [{ id: 'user_rosa', email: 'rosa@example.test' }],
+              }),
+            listOrganizationMemberships: () => Promise.resolve({ data: [] }),
+          })
+        )
       )
-    )
   );
 
   it.effect('revokes only an invitation that is still pending', () => {
