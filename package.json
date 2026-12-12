@@ -46,6 +46,7 @@
     "@trivago/prettier-plugin-sort-imports": "6.0.2",
     "@typescript/native": "catalog:",
     "convex": "catalog:",
+    "effect": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "7.0.2001",
     "playwright": "1.65.2",

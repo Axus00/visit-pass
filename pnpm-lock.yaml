@@ -263,6 +263,9 @@ importers:
       convex:
         specifier: 'catalog:'
         version: 1.51.1(react@19.3.0)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
       oxlint:
         specifier: 'catalog:'
         version: 1.82.0(oxlint-tsgolint@7.0.2001)

@@ -1,5 +1,5 @@
 import { Predicate, Schema } from 'effect';
-import { Component, UiSchema, type View } from 'effect/ui';
+import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 
 import * as MembershipsShared from '@repo/backend/shared/memberships';
@@ -15,6 +15,7 @@ import {
   Skeleton,
   cn,
   icons,
+  tw,
 } from '@repo/ui';
 
 import { ApartmentList } from '#apartments/queries/ApartmentList';
@@ -104,7 +105,7 @@ export const AdminOverviewNoDeps = Html.component({
       memberships?._tag === 'Success' &&
       apartments?._tag === 'Success' &&
       Predicate.isNotNull(now);
-    if (!ready) return Skeleton(h, { class: 'h-56 w-full' });
+    if (!ready) return Skeleton(h, { class: tw`h-56 w-full` });
 
     const membershipRows = memberships.success;
     const apartmentRows = apartments.success;
@@ -121,25 +122,6 @@ export const AdminOverviewNoDeps = Html.component({
       .slice(0, RECENT_LIMIT);
 
     const closed = { Closed: () => AdminOverviewMessage.ClosedDialog() };
-    const summaryCard = (
-      title: string,
-      seeAllLabel: string,
-      section: OverviewTarget,
-      body: View.Input<typeof AdminOverviewMessage.Type>,
-      extraClass?: string
-    ) =>
-      Card(h, { class: cn('gap-0 pb-0', extraClass) }).children(
-        CardHeader(h, { class: 'items-center border-b pb-4' }).children(
-          CardTitle(h).children(title),
-          CardAction(h).children(
-            Button(h, { variant: 'outline', size: 'sm' })
-              .on('click', AdminOverviewMessage.ClickedSeeAll({ section }))
-              .children(seeAllLabel, Icon(h, icons.ArrowRight))
-          )
-        ),
-        body
-      );
-
     const recentList = h.ul.class('divide-y').children(
       recent.map((member) =>
         h.li
@@ -167,7 +149,7 @@ export const AdminOverviewNoDeps = Html.component({
         ? EmptyState(h, {
             icon: icons.Building2,
             title: 'Aún no hay Apartamentos',
-            class: 'm-4',
+            class: tw`m-4`,
           })
         : h.ul.class('divide-y').children(
             available.slice(0, RECENT_LIMIT).map((apartment) =>
@@ -178,7 +160,7 @@ export const AdminOverviewNoDeps = Html.component({
                 )
                 .children(
                   Icon(h, icons.Building2, {
-                    class: 'size-4 shrink-0 text-primary',
+                    class: tw`size-4 shrink-0 text-primary`,
                   }),
                   formatApartmentLabel(apartment, groupingWord)
                 )
@@ -236,37 +218,55 @@ export const AdminOverviewNoDeps = Html.component({
         .attr('aria-label', 'Resumen de la unidad')
         .class('grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4')
         .children(stats.map((tile) => StatCard(h, tile))),
-      h.div
-        .class('grid items-start gap-6 xl:grid-cols-3')
-        .children(
-          summaryCard(
-            'Membresías recientes',
-            'Ver todas ',
-            'memberships',
-            recentList,
-            'xl:col-span-2'
-          ),
-          summaryCard('Apartamentos', 'Ver todos ', 'apartments', apartmentList)
-        ),
-      model.dialog === 'invite' &&
-        InviteMembershipDialogFeature.render(h, {
-          key: 'invite',
-          props: {
-            open: true,
-            apartments: apartmentRows,
-            groupingWord,
-            mobile,
-          },
-          onEmit: closed,
-          fallback: () => h.text(''),
-        }),
-      model.dialog === 'apartment' &&
-        ApartmentFormDialogFeature.render(h, {
-          key: 'apartment',
-          props: { groupingWord, mobile },
-          onEmit: closed,
-          fallback: () => h.text(''),
-        })
+      h.div.class('grid items-start gap-6 xl:grid-cols-3').children(
+        (
+          [
+            {
+              title: 'Membresías recientes',
+              seeAllLabel: 'Ver todas ',
+              section: 'memberships',
+              body: recentList,
+              extraClass: tw`xl:col-span-2`,
+            },
+            {
+              title: 'Apartamentos',
+              seeAllLabel: 'Ver todos ',
+              section: 'apartments',
+              body: apartmentList,
+              extraClass: undefined,
+            },
+          ] as const
+        ).map(({ title, seeAllLabel, section, body, extraClass }) =>
+          Card(h, { class: cn('gap-0 pb-0', extraClass) }).children(
+            CardHeader(h, { class: tw`items-center border-b pb-4` }).children(
+              CardTitle(h).children(title),
+              CardAction(h).children(
+                Button(h, { variant: 'outline', size: 'sm' })
+                  .on('click', AdminOverviewMessage.ClickedSeeAll({ section }))
+                  .children(seeAllLabel, Icon(h, icons.ArrowRight))
+              )
+            ),
+            body
+          )
+        )
+      ),
+      InviteMembershipDialogFeature.render(h, {
+        key: 'invite',
+        props: {
+          open: model.dialog === 'invite',
+          apartments: apartmentRows,
+          groupingWord,
+          mobile,
+        },
+        onEmit: closed,
+        fallback: () => h.text(''),
+      }),
+      ApartmentFormDialogFeature.render(h, {
+        key: `apartment:${groupingWord}`,
+        props: { open: model.dialog === 'apartment', groupingWord, mobile },
+        onEmit: closed,
+        fallback: () => h.text(''),
+      })
     );
   },
 });

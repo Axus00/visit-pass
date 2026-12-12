@@ -146,13 +146,14 @@ export const ProfilePageNoDeps = Html.component({
     const email = user.email || (storedUser?.email ?? '');
     const pictureUrl =
       user.profilePictureUrl ?? storedUser?.profilePictureUrl ?? null;
-    const displayName =
-      Predicate.isNotNull(firstName) || Predicate.isNotNull(lastName)
-        ? userDisplayName(firstName, lastName)
-        : email || 'Tu cuenta';
+    const hasName =
+      Predicate.isNotNull(firstName) || Predicate.isNotNull(lastName);
+    const displayName = hasName
+      ? userDisplayName(firstName, lastName)
+      : email || 'Tu cuenta';
 
     const memberships = !AsyncResult.isSuccess(access)
-      ? Skeleton(h, { class: 'h-16' })
+      ? Skeleton(h, { class: tw`h-16` })
       : Result.match(access.value, {
           onFailure: (error) =>
             h.p
@@ -161,7 +162,7 @@ export const ProfilePageNoDeps = Html.component({
               .children(formatUnitAccessError(error)),
           onSuccess: (value) =>
             Predicate.isNull(value)
-              ? Skeleton(h, { class: 'h-16' })
+              ? Skeleton(h, { class: tw`h-16` })
               : value.units.length === 0
                 ? h.p
                     .class('text-muted-foreground')
@@ -213,7 +214,7 @@ export const ProfilePageNoDeps = Html.component({
       ButtonLink(h, {
         href: AppRoute.AppHome.href(),
         variant: 'ghost',
-        class: '-ml-2 w-fit',
+        class: tw`-ml-2 w-fit`,
       }).children(Icon(h, icons.ArrowLeft), 'Volver a la app'),
       PageHeader(h, { title: 'Mi perfil' }),
       Card(h).children(
@@ -222,7 +223,7 @@ export const ProfilePageNoDeps = Html.component({
             pictureUrl,
             initials: initialsOf(displayName),
             alt: displayName,
-            class: 'size-20',
+            class: tw`size-20`,
             fallbackClass: 'text-xl',
           }),
           h.div
@@ -243,14 +244,14 @@ export const ProfilePageNoDeps = Html.component({
           h.p
             .class(cls.providerNote)
             .children(
-              Icon(h, icons.KeyRound, { class: 'mt-0.5 size-4 shrink-0' }),
+              Icon(h, icons.KeyRound, { class: tw`mt-0.5 size-4 shrink-0` }),
               'Tu nombre, correo, foto y contraseña los administra el proveedor de inicio de sesión. Puedes cambiarlos allí.'
             )
         )
       ),
       Card(h).children(
         CardHeader(h).children(
-          CardTitle(h, { class: 'text-lg' }).children('Mis Membresías'),
+          CardTitle(h, { class: tw`text-lg` }).children('Mis Membresías'),
           CardDescription(h).children(
             'Las Unidades residenciales donde tienes un Rol.'
           )
@@ -259,7 +260,7 @@ export const ProfilePageNoDeps = Html.component({
       ),
       Card(h).children(
         CardHeader(h).children(
-          CardTitle(h, { class: 'text-lg' }).children('Apariencia'),
+          CardTitle(h, { class: tw`text-lg` }).children('Apariencia'),
           CardDescription(h).children('Se guarda en este dispositivo.')
         ),
         CardContent(h).children(themeToggle)
@@ -268,7 +269,7 @@ export const ProfilePageNoDeps = Html.component({
         href: AppRoute.SignOut.href(),
         variant: 'destructive',
         size: 'lg',
-        class: 'w-full sm:w-fit',
+        class: tw`w-full sm:w-fit`,
       }).children(Icon(h, icons.LogOut), 'Cerrar sesión')
     );
   },

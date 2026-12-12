@@ -87,8 +87,7 @@ const hidden = (locator) =>
 async function settled(page) {
   await page.waitForFunction(
     () =>
-      document.querySelector('[data-starting-style], [data-ending-style]') ===
-        null &&
+      !document.querySelector('[data-starting-style], [data-ending-style]') &&
       document
         .getAnimations()
         .every(
@@ -618,6 +617,60 @@ describe('Membresías', () => {
       await page.evaluate(() => navigator.clipboard.readText()),
       `${origin}/app`
     );
+    const older = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Solicitud de reenvío registrada.' });
+
+    const newer = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Enlace de la app copiado.' });
+
+    await settled(page);
+    const collapsed = await older.boundingBox();
+    const front = await newer.boundingBox();
+    await newer.hover();
+    await settled(page);
+    const expanded = await older.boundingBox();
+    assert.ok(collapsed.y < front.y);
+    assert.ok(
+      expanded.y + expanded.height < front.y,
+      'hover separates the stacked notifications'
+    );
+  });
+
+  test('swipe up dismisses a mobile notification', async (t) => {
+    const page = await adminWorkspace(t, '/app', { viewport: MOBILE });
+    await goToSection(page, 'Membresías');
+    await membershipRow(page, 'Valentina Torres')
+      .getByRole('button', { name: 'Reenviar' })
+      .click();
+    const notice = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Solicitud de reenvío registrada.' });
+    await visible(notice);
+    await settled(page);
+    const box = await notice.boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const client = await page.context().newCDPSession(page);
+    await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y }],
+    });
+    for (const distance of [10, 25, 40, 60]) {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y: y - distance }],
+      });
+    }
+    const dragged = await notice.boundingBox();
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await notice.waitFor({ state: 'hidden', timeout: 1000 });
+    assert.ok(dragged.y < box.y - 30);
   });
 
   test('role and status filters combine and reset together', async (t) => {
@@ -673,6 +726,20 @@ describe('Apartamentos and Ajustes', () => {
     await dialog.getByRole('button', { name: 'Agregar', exact: true }).click();
     await visible(dialog.getByText('Escribe el número del Apartamento.'));
     assert.deepEqual(await fixture.callsTo(page, 'apartments:create'), []);
+    const number = dialog.getByRole('textbox', { name: 'Número' });
+    await number.fill('102');
+    await page.keyboard.press('Escape');
+    await hidden(dialog);
+    await settled(page);
+    await page
+      .getByRole('button', { name: 'Agregar a Torre 2', exact: true })
+      .click();
+    await visible(dialog);
+    assert.equal(await number.inputValue(), '');
+    assert.equal(
+      await dialog.getByRole('textbox', { name: 'Torre' }).inputValue(),
+      '2'
+    );
   });
 
   test('adding from a Torre submits with Enter and waits for the backend', async (t) => {

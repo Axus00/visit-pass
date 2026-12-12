@@ -11,6 +11,8 @@
  */
 import path from 'node:path';
 
+import * as Predicate from 'effect/Predicate';
+
 import frontendConfig from '../../../apps/frontend/vite.config.ts';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
@@ -55,15 +57,17 @@ const fixtureBoundaries = {
     importer: string | undefined,
     options: Record<string, unknown>
   ) {
-    if (importer === undefined) return null;
+    if (Predicate.isUndefined(importer)) return null;
     const importerPath = importer.split('?')[0] ?? importer;
 
     const adapter = ADAPTERS[source];
     const isAppImport = APP_SOURCES.some((dir) => importerPath.startsWith(dir));
-    if (adapter !== undefined && isAppImport) return adapter;
+    const useAdapter = Predicate.isNotUndefined(adapter) && isAppImport;
+    if (useAdapter) return adapter;
 
     const isToolImport = importerPath.startsWith(toolsRoot + path.sep);
-    if (isToolImport && isBareSpecifier(source))
+    const resolveFromApp = isToolImport && isBareSpecifier(source);
+    if (resolveFromApp)
       return this.resolve(source, path.join(frontendRoot, 'src/entry.ts'), {
         ...options,
         skipSelf: true,

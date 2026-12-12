@@ -1,3 +1,5 @@
+import * as Predicate from 'effect/Predicate';
+
 /**
  * The in-browser fixture backend both renderer adapters read from. It keeps
  * the selected world, answers subscriptions and calls with typed values, logs
@@ -77,17 +79,20 @@ export const getQuery = <Name extends QueryName>(
 
 const outcomeOf = (name: CallName, args: unknown): CallOutcome<CallName> => {
   const failure = world.failures?.[name];
-  if (armedFailures.delete(name) && failure !== undefined)
+  const shouldFail =
+    armedFailures.delete(name) && Predicate.isNotUndefined(failure);
+  if (shouldFail)
     return { _tag: 'Failure', error: failure } as CallOutcome<CallName>;
 
   const configured = world.outcomes?.[name] ?? defaultOutcomes[name];
-  if (configured !== undefined) return configured as CallOutcome<CallName>;
+  if (Predicate.isNotUndefined(configured))
+    return configured as CallOutcome<CallName>;
 
   // Entering a unit answers that unit's organization, as the backend does.
   if (name === 'memberships:ensureUnitAccess') {
     const { residentialUnitId } = args as { residentialUnitId: string };
     const organizationId = organizationOfUnit.get(residentialUnitId);
-    if (organizationId !== undefined)
+    if (Predicate.isNotUndefined(organizationId))
       return {
         _tag: 'Success',
         value: organizationId,

@@ -2,6 +2,7 @@
 // rendered UI only: accessible roles, names and visible Spanish text. Nothing
 // here knows which renderer produced the page, so the React baseline and the
 // Effect UI candidate run the exact same steps and assertions.
+import * as Predicate from 'effect/Predicate';
 
 /** The fixture world global read by `tools/effect-ui/fixture/runtime.ts`. */
 const WORLD_GLOBAL = '__VISIT_PASS_FIXTURE_WORLD__';
@@ -67,16 +68,14 @@ const callsOf = (page) =>
  */
 async function quiesce(page) {
   await page.waitForFunction(
-    () =>
-      document.querySelector('[data-starting-style], [data-ending-style]') ===
-      null,
+    () => !document.querySelector('[data-starting-style], [data-ending-style]'),
     undefined,
     { timeout: WAIT_MS }
   );
   await page.evaluate(async () => {
     const isFinite = (animation) => {
       const timing = animation.effect?.getComputedTiming();
-      return timing !== undefined && Number.isFinite(timing.endTime);
+      return Number.isFinite(timing?.endTime);
     };
     for (let round = 0; round < 3; round++) {
       await Promise.all(
@@ -920,7 +919,7 @@ const scenes = {
 /** Opens `scene` on the fixture server at `origin` and leaves its terminal frame on screen. */
 export async function openScene(page, origin, scene) {
   const open = scenes[scene];
-  if (open === undefined) throw new Error(`Unknown scene ${scene}`);
+  if (Predicate.isUndefined(open)) throw new Error(`Unknown scene ${scene}`);
   await open(scene, page, origin);
   await settle(page);
 }

@@ -1,7 +1,7 @@
 import type { Validation } from 'effect/ui';
 import type { Html } from 'effect/ui/html';
 
-import { Input, Label } from '@repo/ui';
+import { Input, Label, tw } from '@repo/ui';
 
 /** Keep native email validation. Effect UI owns the required marker and errors. */
 export const InputField = <M, Name extends string>(
@@ -22,7 +22,7 @@ export const InputField = <M, Name extends string>(
     .class('flex flex-col gap-1.5')
     .attr('data-invalid', invalid ? '' : undefined)
     .children(
-      Label(h, { class: 'gap-1' })
+      Label(h, { class: tw`gap-1` })
         .attr('for', id)
         .children(
           label,

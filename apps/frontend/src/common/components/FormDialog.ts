@@ -75,8 +75,10 @@ export const FormDialog = <M>(
         .on('submit', onSubmit)
         .on(
           'keydown',
-          ({ key, ctrl, meta }) =>
-            key === 'Enter' && (ctrl || meta) ? onSubmit : undefined,
+          ({ key, ctrl, meta }) => {
+            const submitShortcut = key === 'Enter' && (ctrl || meta);
+            return submitShortcut ? onSubmit : undefined;
+          },
           { preventDefault: true }
         )
         .children(

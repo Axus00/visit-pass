@@ -1,7 +1,7 @@
 import type { View } from 'effect/ui';
 import type { Html } from 'effect/ui/html';
 
-import { Card, Icon, cn } from '@repo/ui';
+import { Card, Icon, cn, tw } from '@repo/ui';
 
 export const PageHeader = <
   M,
@@ -62,7 +62,7 @@ export const StatCard = <M>(
       neutral ? 'text-muted-foreground' : 'opacity-80'
     );
   const badge = h
-    .span(Icon(h, icon, { class: 'size-4.5' }))
+    .span(Icon(h, icon, { class: tw`size-4.5` }))
     .class(
       'grid size-9 shrink-0 place-items-center rounded-lg',
       neutral ? 'bg-secondary text-primary' : 'bg-white/10 text-current'
@@ -97,7 +97,7 @@ export const EmptyState = <M, A extends View.Children<M> = []>(
 ) => {
   const { icon, title, description, action } = props;
   const badge = h
-    .span(Icon(h, icon, { class: 'size-5' }))
+    .span(Icon(h, icon, { class: tw`size-5` }))
     .class(
       'grid size-11 place-items-center rounded-full bg-secondary text-primary'
     );

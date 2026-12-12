@@ -43,7 +43,7 @@ export const OptionSelect = Html.component({
     const invalid = Predicate.isNotNullish(error);
     return h
       .div(
-        Label(h, { class: hideLabel ? 'sr-only' : undefined })
+        Label(h, { class: hideLabel ? tw`sr-only` : undefined })
           .attr('for', id)
           .children(label),
         Select(h, {
@@ -98,7 +98,7 @@ export const OptionSelect = Html.component({
                       value,
                     })
                     ?.children(
-                      Icon(h, icons.Check, { class: 'pointer-events-none' })
+                      Icon(h, icons.Check, { class: tw`pointer-events-none` })
                     )
                 )
             );

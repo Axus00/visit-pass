@@ -3,7 +3,7 @@ import { Effect, Schema } from 'effect';
 import { Command, Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 
-import { ButtonLink, GlobalSpinner, Icon, icons } from '@repo/ui';
+import { ButtonLink, GlobalSpinner, Icon, icons, tw } from '@repo/ui';
 
 import { appName } from '#domain/AppName';
 import { postLoginReturnToKey } from '#domain/ReturnTo';
@@ -89,9 +89,9 @@ export const HostedAuthRedirectNoDeps = Html.component({
               ButtonLink(h, {
                 href: AppRoute.Landing.href(),
                 variant: 'ghost',
-                class: '-ml-2 gap-2 text-lg font-semibold tracking-tight',
+                class: tw`-ml-2 gap-2 text-lg font-semibold tracking-tight`,
               }).children(
-                Icon(h, icons.ShieldCheck, { class: 'size-5 text-primary' }),
+                Icon(h, icons.ShieldCheck, { class: tw`size-5 text-primary` }),
                 appName
               )
             )

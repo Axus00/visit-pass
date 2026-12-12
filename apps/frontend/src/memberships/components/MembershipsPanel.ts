@@ -7,7 +7,16 @@ import { Id } from '@repo/backend/id';
 import refs from '@repo/backend/refs';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
 import * as ResidentialUnitsShared from '@repo/backend/shared/residentialUnits';
-import { Button, Card, Icon, Skeleton, cn, icons, tabsClasses } from '@repo/ui';
+import {
+  Button,
+  Card,
+  Icon,
+  Skeleton,
+  cn,
+  icons,
+  tabsClasses,
+  tw,
+} from '@repo/ui';
 
 import { ApartmentList } from '#apartments/queries/ApartmentList';
 import { toastedMutation } from '#common/commands/Toasts';
@@ -147,7 +156,8 @@ export const MembershipsPanelNoDeps = Html.component({
     SubmittedRemoval: ($) => {
       const { removal, removing } = $.model;
       // Ctrl/Cmd+Enter still fires while the submit button is disabled.
-      if (removing || Predicate.isNull(removal)) return $.model;
+      const cannotRemove = removing || Predicate.isNull(removal);
+      if (cannotRemove) return $.model;
 
       return $.evolve({ removing: true }).run(
         RemoveMembership.make({
@@ -174,8 +184,8 @@ export const MembershipsPanelNoDeps = Html.component({
     const isWithdrawal = removal?.status === 'pending';
 
     const list = (() => {
-      const loading = Card(h, { class: 'gap-2 p-4' }).children(
-        Array.from({ length: 3 }, () => Skeleton(h, { class: 'h-14' }))
+      const loading = Card(h, { class: tw`gap-2 p-4` }).children(
+        Array.from({ length: 3 }, () => Skeleton(h, { class: tw`h-14` }))
       );
       if (Predicate.isNull(memberships)) return loading;
       if (memberships._tag === 'Failure')
@@ -235,7 +245,7 @@ export const MembershipsPanelNoDeps = Html.component({
         });
       });
 
-      return Card(h, { class: 'gap-0 py-0' }).children(
+      return Card(h, { class: tw`gap-0 py-0` }).children(
         h.ul(items).class('flex flex-col divide-y')
       );
     })();

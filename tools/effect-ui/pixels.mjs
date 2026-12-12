@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import * as Result from 'effect/Result';
 import { PNG } from 'pngjs';
 
 import { matrix } from './matrix.mjs';
@@ -47,22 +48,23 @@ export function verify(directory, candidate, cases = matrix) {
   const hashes = {};
   const results = cases.map(({ file, width, height }) => {
     const diffPath = join(report, file);
-    try {
-      const original = readFileSync(join(directory, 'before', file));
-      hashes[file] = createHash('sha256').update(original).digest('hex');
-      if (locked && locked[file] !== hashes[file])
-        throw new Error('Baseline changed');
-      const result = compare(
-        original,
-        readFileSync(join(directory, candidate, file))
-      );
-      if (result.width !== width || result.height !== height)
-        throw new Error('Wrong viewport or device scale');
-      if (result.diff) writeFileSync(diffPath, result.diff);
-      return { file, changed: result.changed, total: width * height };
-    } catch (error) {
-      return { file, error: error.message };
-    }
+    return Result.getOrElse(
+      Result.try(() => {
+        const original = readFileSync(join(directory, 'before', file));
+        hashes[file] = createHash('sha256').update(original).digest('hex');
+        if (locked && locked[file] !== hashes[file])
+          throw new Error('Baseline changed');
+        const result = compare(
+          original,
+          readFileSync(join(directory, candidate, file))
+        );
+        if (result.width !== width || result.height !== height)
+          throw new Error('Wrong viewport or device scale');
+        if (result.diff) writeFileSync(diffPath, result.diff);
+        return { file, changed: result.changed, total: width * height };
+      }),
+      (error) => ({ file, error: error.message })
+    );
   });
   const failures = results.filter((r) => r.changed !== 0);
   const passed = failures.length === 0 && results.length > 0;

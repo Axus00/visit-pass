@@ -27,7 +27,7 @@ export const BrandMark = <M>(
     .children(
       h.span
         .class(brandBadgeClass)
-        .children(Icon(h, icons.ShieldCheck, { class: 'size-5.5' })),
+        .children(Icon(h, icons.ShieldCheck, { class: tw`size-5.5` })),
       h.span
         .class('flex min-w-0 flex-col leading-tight')
         .children(
@@ -76,7 +76,7 @@ export const Avatar = <M>(
           avatar.image(
             h.img.attrs({
               'data-slot': 'avatar-image',
-              class: 'aspect-square size-full rounded-full object-cover',
+              class: tw`aspect-square size-full rounded-full object-cover`,
               alt: options.alt,
             })
           ),

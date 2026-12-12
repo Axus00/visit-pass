@@ -3,7 +3,7 @@ import { Schema } from 'effect';
 import { Command, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 
-import { ButtonLink, GlobalSpinner, Icon, icons } from '@repo/ui';
+import { ButtonLink, GlobalSpinner, Icon, icons, tw } from '@repo/ui';
 
 import { appName } from '#domain/AppName';
 import { WorkOSState } from '#domain/Session';
@@ -59,7 +59,7 @@ export const SignOutCallbackPageNoDeps = Html.component({
               )
               .children(
                 Icon(h, icons.CircleAlert, {
-                  class: 'size-9',
+                  class: tw`size-9`,
                   strokeWidth: 1.8,
                 })
               ),

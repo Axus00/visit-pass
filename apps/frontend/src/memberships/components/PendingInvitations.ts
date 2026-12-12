@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html';
 import { Id } from '@repo/backend/id';
 import refs from '@repo/backend/refs';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
-import { Badge, Button, Card, Icon, icons } from '@repo/ui';
+import { Badge, Button, Card, Icon, icons, tw } from '@repo/ui';
 
 import { toastedMutation } from '#common/commands/Toasts';
 import { minuteClock } from '#common/subscriptions/MinuteClock';
@@ -101,14 +101,14 @@ export const PendingInvitationsNoDeps = Html.component({
       );
 
       return Card(h, {
-        class: 'flex-col gap-4 p-5 sm:flex-row sm:items-center',
+        class: tw`flex-col gap-4 p-5 sm:flex-row sm:items-center`,
       })
         .key(membershipId)
         .children(
           h
             .div(
               h
-                .span(Icon(h, icons.MailOpen, { class: 'size-6' }))
+                .span(Icon(h, icons.MailOpen, { class: tw`size-6` }))
                 .class(
                   'grid size-12 shrink-0 place-items-center rounded-xl bg-secondary text-primary'
                 ),

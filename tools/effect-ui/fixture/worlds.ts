@@ -7,6 +7,7 @@
  * world and then drive the real UI to the state they capture.
  */
 import type * as Ref from '@confect/core/Ref';
+import * as Predicate from 'effect/Predicate';
 
 import type refs from '@repo/backend/refs';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
@@ -331,7 +332,7 @@ const apartment = (
   residentialUnitId: almendros._id,
   grouping,
   number,
-  ...(deactivatedAt === undefined ? {} : { deactivatedAt }),
+  ...(Predicate.isUndefined(deactivatedAt) ? {} : { deactivatedAt }),
 });
 
 const almendrosApartments: ReadonlyArray<Apartment> = [

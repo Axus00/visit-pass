@@ -1,7 +1,7 @@
 import { AppRoute } from '#routes';
 import type { Html } from 'effect/ui/html';
 
-import { ButtonLink, Icon, icons } from '@repo/ui';
+import { ButtonLink, Icon, icons, tw } from '@repo/ui';
 
 import { appName } from '#domain/AppName';
 import { fallbackReturnTo } from '#domain/ReturnTo';
@@ -52,15 +52,14 @@ export const LandingPage = <M>(
             .class(
               'grid size-10 place-items-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground shadow-sm'
             )
-            .children(Icon(h, icons.ShieldCheck, { class: 'size-5.5' })),
+            .children(Icon(h, icons.ShieldCheck, { class: tw`size-5.5` })),
           h.span.class('text-lg font-bold tracking-tight').children(appName)
         ),
       !authenticated &&
         ButtonLink(h, {
           href: signInHref,
           variant: 'ghost',
-          class:
-            'text-navy-foreground hover:bg-white/10 hover:text-navy-foreground',
+          class: tw`text-navy-foreground hover:bg-white/10 hover:text-navy-foreground`,
         }).children('Iniciar sesión')
     );
   const actions = h.div.class('flex flex-col gap-3 sm:flex-row').children(
@@ -76,8 +75,7 @@ export const LandingPage = <M>(
         href: signUpHref,
         variant: 'outline',
         size: 'lg',
-        class:
-          'border-white/25 bg-transparent text-navy-foreground hover:bg-white/10 hover:text-navy-foreground dark:bg-transparent',
+        class: tw`border-white/25 bg-transparent text-navy-foreground hover:bg-white/10 hover:text-navy-foreground dark:bg-transparent`,
       }).children('Crear cuenta')
   );
   const intro = h.div
@@ -88,7 +86,7 @@ export const LandingPage = <M>(
           'flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-[0.08em] uppercase'
         )
         .children(
-          Icon(h, icons.ClipboardCheck, { class: 'size-3.5' }),
+          Icon(h, icons.ClipboardCheck, { class: tw`size-3.5` }),
           'Control de acceso de visitantes'
         ),
       h.h1
@@ -119,9 +117,9 @@ export const LandingPage = <M>(
             .class(
               'grid size-12 place-items-center rounded-xl bg-secondary text-primary'
             )
-            .children(Icon(h, prop.icon, { class: 'size-6' })),
+            .children(Icon(h, prop.icon, { class: tw`size-6` })),
           Icon(h, prop.detailIcon, {
-            class: 'size-5 text-muted-foreground',
+            class: tw`size-5 text-muted-foreground`,
           })
         ),
         h.div

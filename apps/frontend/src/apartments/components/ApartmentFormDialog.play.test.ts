@@ -6,7 +6,7 @@ import { Locator, TestHost } from 'effect/ui/testing';
 
 import { FakeConvex, fakeConvexLayer } from '#common/testing/FakeConvex';
 
-import { NewApartmentDialog } from './ApartmentFormDialog.ts';
+import { ApartmentFormDialog } from './ApartmentFormDialog.ts';
 
 const testLayer = fakeConvexLayer.pipe(Layer.provideMerge(TestHost.layer()));
 
@@ -15,13 +15,14 @@ const inDialog = (locator: Locator.Locator) => Locator.inside(dialog, locator);
 const torre = inDialog(HtmlLocator.role('textbox', { name: 'Torre*' }));
 const number = inDialog(HtmlLocator.role('textbox', { name: 'Número*' }));
 
-layer(testLayer, { buildPerTest: true })('NewApartmentDialog', (it) => {
+layer(testLayer, { buildPerTest: true })('ApartmentFormDialog', (it) => {
   it.effect(
     'opens empty, asks for both fields, and reports Closed on Cancelar',
     () =>
       Effect.gen(function* () {
         const convex = yield* FakeConvex;
-        const play = yield* HtmlPlay.make(NewApartmentDialog, {
+        const play = yield* HtmlPlay.make(ApartmentFormDialog, {
+          open: true,
           groupingWord: 'torre',
           mobile: false,
         });
@@ -54,7 +55,8 @@ layer(testLayer, { buildPerTest: true })('NewApartmentDialog', (it) => {
   it.effect('creates the Apartamento and reports Closed', () =>
     Effect.gen(function* () {
       const convex = yield* FakeConvex;
-      const play = yield* HtmlPlay.make(NewApartmentDialog, {
+      const play = yield* HtmlPlay.make(ApartmentFormDialog, {
+        open: true,
         groupingWord: 'manzana',
         mobile: false,
       });
@@ -76,7 +78,8 @@ layer(testLayer, { buildPerTest: true })('NewApartmentDialog', (it) => {
 
   it.effect('draws a bottom sheet on mobile', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(NewApartmentDialog, {
+      const play = yield* HtmlPlay.make(ApartmentFormDialog, {
+        open: true,
         groupingWord: 'torre',
         mobile: true,
       });

@@ -6,7 +6,7 @@ import { Toaster } from 'effect/ui/kit';
 import { Id } from '@repo/backend/id';
 import refs from '@repo/backend/refs';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
-import { Badge, Button, Icon, cn, icons } from '@repo/ui';
+import { Badge, Button, Icon, cn, icons, tw } from '@repo/ui';
 
 import { showToast, toastedMutation } from '#common/commands/Toasts';
 import { OptionSelect } from '#common/components/OptionSelect';
@@ -169,13 +169,14 @@ export const MembershipListItem = <M>(
       isPending &&
         h
           .p(
-            Icon(h, icons.MailQuestion, { class: 'size-3.5 shrink-0' }),
+            Icon(h, icons.MailQuestion, { class: tw`size-3.5 shrink-0` }),
             formatInvitationDelivery(membership.invitationDelivery)
           )
           .class('flex items-center gap-1.5 text-xs text-muted-foreground')
     )
     .class('flex min-w-0 flex-col gap-0.5');
 
+  const canRemove = isPending || canRevoke;
   const controls =
     !isRevoked &&
     h
@@ -193,12 +194,14 @@ export const MembershipListItem = <M>(
               options: OCCUPANCY_TYPE_OPTIONS,
               disabled: busy,
             },
-            onEmit: ({ value }) =>
-              isOccupancyType(value) && value !== occupancyType
+            onEmit: ({ value }) => {
+              const changed = isOccupancyType(value) && value !== occupancyType;
+              return changed
                 ? options.onAction(
                     MembershipAction.PickedOccupancy({ occupancyType: value })
                   )
-                : undefined,
+                : undefined;
+            },
           }),
         canCopyLink &&
           action(
@@ -214,7 +217,7 @@ export const MembershipListItem = <M>(
             'Reenviar',
             options.onAction(MembershipAction.ClickedResend())
           ),
-        (isPending || canRevoke) &&
+        canRemove &&
           action(
             'ghost',
             icons.UserX,

@@ -121,7 +121,7 @@ export const UnitChooser = <M>(
           Card(h, { class: unitCardClass }).children(
             h.span
               .class(unitIconClass)
-              .children(Icon(h, icon, { class: 'size-6' })),
+              .children(Icon(h, icon, { class: tw`size-6` })),
             h.div
               .id(residentialUnit._id)
               .class('flex min-w-0 flex-1 flex-col gap-0.5')
@@ -158,7 +158,7 @@ export const UnitChooser = <M>(
             Button(h, {
               size: 'icon',
               variant: 'ghost',
-              class: 'after:absolute after:inset-0',
+              class: tw`after:absolute after:inset-0`,
               disabled: isEntering,
             })
               .attrs({
@@ -168,7 +168,7 @@ export const UnitChooser = <M>(
               .on('click', options.onEnterUnit(residentialUnit))
               .children(
                 Icon(h, isTarget ? icons.LoaderCircle : icons.ChevronRight, {
-                  class: isTarget ? 'size-5 animate-spin' : chevronClass,
+                  class: isTarget ? tw`size-5 animate-spin` : chevronClass,
                 })
               )
           )

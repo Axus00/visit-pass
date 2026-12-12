@@ -140,10 +140,11 @@ export const InviteMembershipDialogNoDeps = Html.component({
         (candidate) =>
           isActiveApartment(candidate) && candidate._id === apartmentId
       );
-      const residentAssignment =
-        role === 'resident' && Predicate.isNotUndefined(apartment)
-          ? { apartmentId: apartment._id, occupancyType }
-          : {};
+      const hasApartment =
+        role === 'resident' && Predicate.isNotUndefined(apartment);
+      const residentAssignment = hasApartment
+        ? { apartmentId: apartment._id, occupancyType }
+        : {};
 
       return $.evolve({ form, pending: true }).run(
         InviteMembershipCall.make({

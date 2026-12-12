@@ -128,11 +128,10 @@ export const AppNoDeps = Html.component({
     const key = `${AppRoute.printPath(route)}#${model.routeAttempt}`;
     const fallback = () =>
       RouteErrorScreen(h, { onRetry: AppMessage.ClickedRetryRoute() });
-    const signedIn =
+    const isAuthenticated =
       model.session.workos._tag === 'SignedIn' &&
-      model.session.convexAuthenticated === true
-        ? model.session.workos
-        : null;
+      model.session.convexAuthenticated === true;
+    const signedIn = isAuthenticated ? model.session.workos : null;
 
     const page = (() => {
       if (isProtectedRoute(route)) {

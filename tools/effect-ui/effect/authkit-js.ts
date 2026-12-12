@@ -10,6 +10,7 @@ import type {
   User,
   createClient as liveCreateClient,
 } from '@workos-inc/authkit-js';
+import * as Predicate from 'effect/Predicate';
 
 import type { FixtureSession } from '../fixture/protocol';
 import * as Fixture from '../fixture/runtime';
@@ -69,7 +70,7 @@ export const createClient = async (
   // the first one included, which is how the app learns the Organization.
   const report = () => {
     const session = signedInSession();
-    if (session !== null) options?.onRefresh?.(refreshOf(session));
+    if (Predicate.isNotNull(session)) options?.onRefresh?.(refreshOf(session));
   };
   let lastOrganization = signedInSession()?.organizationId ?? null;
   const unsubscribe = Fixture.subscribe(() => {
@@ -97,7 +98,7 @@ export const createClient = async (
     getAccessToken: () => Promise.resolve('fixture-access-token'),
     getUser: () => {
       const session = signedInSession();
-      return session === null ? null : toUser(session);
+      return Predicate.isNull(session) ? null : toUser(session);
     },
     dispose: unsubscribe,
   };

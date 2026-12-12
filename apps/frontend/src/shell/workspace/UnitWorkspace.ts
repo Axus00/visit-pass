@@ -24,7 +24,6 @@ import {
   formatRole,
   formatRoleWithApartment,
 } from '#domain/UnitAccess';
-import { PendingInvitations } from '#memberships/components/PendingInvitations';
 import { BrandMark } from '#shell/components/Brand';
 import { RouteErrorScreen } from '#shell/components/RouteErrorScreen';
 import { UserAvatarMenu } from '#shell/components/UserMenu';
@@ -35,6 +34,7 @@ import { AdminOverview } from './AdminOverview.ts';
 import {
   ApartmentsPanelFeature,
   MembershipsPanelFeature,
+  PendingInvitationsFeature,
   UnitSettingsPanelFeature,
 } from './WorkspaceFeatures.ts';
 
@@ -158,13 +158,14 @@ const UnitSwitcher = (
                   .children(roles)
               ),
           !isAdministrator && (switching ? 'Entrando…' : 'Cambiar de unidad'),
-          Icon(h, icons.ChevronsUpDown, { class: 'size-4' })
+          Icon(h, icons.ChevronsUpDown, { class: tw`size-4` })
         );
       const rows = units.map(({ residentialUnit: target, memberships }) => {
         const subtitle = memberships
           .map((item) => formatRoleWithApartment(item, target.groupingWord))
           .join(' · ');
-        const checkClass = target._id === current._id ? undefined : 'invisible';
+        const checkClass =
+          target._id === current._id ? undefined : tw`invisible`;
         return menu
           .item({
             element: h.div.attrs(menuItemAttrs).class(menuClasses.item),
@@ -244,12 +245,11 @@ export const UnitWorkspaceNoDeps = Html.component({
       const target = $.props.access.units.find(
         ({ residentialUnit }) => residentialUnit._id === value
       )?.residentialUnit;
-      if (
+      const cannotSwitch =
         Predicate.isUndefined(target) ||
         value === $.props.unitId ||
-        $.model.switching
-      )
-        return $.model;
+        $.model.switching;
+      if (cannotSwitch) return $.model;
 
       return $.evolve({ switching: true }).run(
         EnterUnit.make({
@@ -284,7 +284,8 @@ export const UnitWorkspaceNoDeps = Html.component({
 
     const invitations =
       access.pendingInvitations.length > 0 &&
-      PendingInvitations(h, {
+      PendingInvitationsFeature.render(h, {
+        fallback: () => h.text(''),
         key: 'invitations',
         props: { invitations: access.pendingInvitations },
       });
@@ -312,7 +313,7 @@ export const UnitWorkspaceNoDeps = Html.component({
             memberships.map((m) =>
               h.li.key(m._id).children(
                 Card(h, {
-                  class: 'flex-row items-center gap-4 p-5',
+                  class: tw`flex-row items-center gap-4 p-5`,
                 }).children(
                   h.span
                     .class(cls.memberIcon)
@@ -354,7 +355,7 @@ export const UnitWorkspaceNoDeps = Html.component({
           .children(
             h.span
               .class(cls.mobileBadge)
-              .children(Icon(h, icons.ShieldCheck, { class: 'size-5' })),
+              .children(Icon(h, icons.ShieldCheck, { class: tw`size-5` })),
             h.div
               .class('flex min-w-0 flex-1 flex-col leading-tight')
               .children(
@@ -397,7 +398,7 @@ export const UnitWorkspaceNoDeps = Html.component({
             h.div
               .class('hidden px-5 pt-6 pb-8 lg:block')
               .children(
-                BrandMark(h, { class: 'text-sidebar-accent-foreground' })
+                BrandMark(h, { class: tw`text-sidebar-accent-foreground` })
               ),
             tabs
               .list(
@@ -412,7 +413,7 @@ export const UnitWorkspaceNoDeps = Html.component({
                     .children(
                       h.span
                         .class(cls.tabIcon)
-                        .children(Icon(h, icon, { class: 'size-5' })),
+                        .children(Icon(h, icon, { class: tw`size-5` })),
                       label
                     )
                 )

@@ -74,6 +74,7 @@ export class SaveApartment extends Command.Service<SaveApartment>()(
 }
 
 export const ApartmentFormDialogProps = Schema.Struct({
+  open: Schema.Boolean,
   /** The Apartamento to rename; omitted or `null` adds a new one. */
   apartment: Schema.optional(
     Schema.NullOr(ApartmentsShared.ApartmentsDocSchema)
@@ -84,7 +85,15 @@ export const ApartmentFormDialogProps = Schema.Struct({
   mobile: Schema.Boolean,
 });
 
-/** "Agregar Apartamento" or "Editar Apartamento", open while mounted. */
+const initialForm = (props: typeof ApartmentFormDialogProps.Type) =>
+  ApartmentForm.init({
+    grouping: Predicate.isNull(props.groupingWord)
+      ? null
+      : (props.defaultGrouping ?? ''),
+    number: props.apartment?.number ?? '',
+  });
+
+/** "Agregar Apartamento" or "Editar Apartamento". */
 export const ApartmentFormDialogNoDeps = Html.component({
   name: 'ApartmentFormDialog',
   props: ApartmentFormDialogProps,
@@ -94,16 +103,13 @@ export const ApartmentFormDialogNoDeps = Html.component({
 }).make({
   init: ($) => ({
     pending: false,
-    form: ApartmentForm.init({
-      grouping: Predicate.isNull($.props.groupingWord)
-        ? null
-        : ($.props.defaultGrouping ?? ''),
-      number: $.props.apartment?.number ?? '',
-    }),
+    form: initialForm($.props),
   }),
   update: {
     RequestedCloseApartmentForm: ($) =>
-      $.emit(ApartmentFormDialogEvents.Closed()),
+      $.evolve({ form: initialForm($.props) }).emit(
+        ApartmentFormDialogEvents.Closed()
+      ),
     ChangedTextField: ($, { name, value }) =>
       $.evolve({ form: ApartmentForm.change(name, value) }),
     SubmittedApartmentForm: ($) => {
@@ -124,8 +130,10 @@ export const ApartmentFormDialogNoDeps = Html.component({
       );
     },
     SettledSave: ($, { ok }) => {
-      const settled = $.evolve({ pending: false });
-      return ok ? settled.emit(ApartmentFormDialogEvents.Closed()) : settled;
+      if (!ok) return $.evolve({ pending: false });
+      return $.evolve({ pending: false, form: initialForm($.props) }).emit(
+        ApartmentFormDialogEvents.Closed()
+      );
     },
   },
   view: (h, model) => {
@@ -139,7 +147,7 @@ export const ApartmentFormDialogNoDeps = Html.component({
 
     return FormDialog(h, {
       key: 'apartment',
-      open: true,
+      open: h.props.open,
       mobile,
       title: isRenaming ? 'Editar Apartamento' : 'Agregar Apartamento',
       description: Predicate.isNull(groupingLabel)
@@ -185,6 +193,3 @@ export const ApartmentFormDialogNoDeps = Html.component({
 export const ApartmentFormDialog = ApartmentFormDialogNoDeps.pipe(
   Component.provide(SaveApartment.layer)
 );
-
-/** "Agregar Apartamento" with no Agrupación chosen, for `ApartmentFormDialogFeature`. */
-export const NewApartmentDialog = ApartmentFormDialog;

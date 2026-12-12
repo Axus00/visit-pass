@@ -277,6 +277,16 @@ layer(testLayer, { buildPerTest: true })('ApartmentsPanel', (it) => {
       assert.deepStrictEqual(yield* toasts, [
         { type: 'success', title: 'Apartamento actualizado.' },
       ]);
+
+      yield* convex.push(
+        'apartments:list',
+        Result.succeed([{ ...north, number: '101A' }, south, old])
+      );
+      yield* play.click(
+        button('Torre Norte · Apto 101A, 0 Residentes activos')
+      );
+      yield* play.click(HtmlLocator.role('menuitem', { name: 'Editar' }));
+      yield* play.expect(numberField('Editar Apartamento')).toHaveValue('101A');
     })
   );
 

@@ -4,35 +4,19 @@ import { Command, Component, UiSchema, type View } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 
 import { Id } from '@repo/backend/id';
-import { Icon, Skeleton, icons } from '@repo/ui';
+import { Icon, Skeleton, icons, tw } from '@repo/ui';
 
 import { EmptyState } from '#common/components/PageParts';
 import { SessionUser } from '#domain/Session';
-import {
-  type MyAccess as MyAccessValue,
-  formatUnitAccessError,
-} from '#domain/UnitAccess';
-import { PendingInvitations } from '#memberships/components/PendingInvitations';
+import { formatUnitAccessError } from '#domain/UnitAccess';
 import { MyAccess } from '#memberships/queries/MyAccess';
 import { UnitWorkspace } from '#shell/workspace/UnitWorkspace';
+import { PendingInvitationsFeature } from '#shell/workspace/WorkspaceFeatures';
 
 import { AccessHub, UnitChooser } from './AccessHub.ts';
 import { EnterUnit } from './EnterUnit.ts';
 
 const ResidentialUnitId = Id('residentialUnits');
-
-const autoEnterUnitIdOf = (
-  access: MyAccessValue,
-  organizationId: string | null
-) => {
-  const hasActive = access.units.some(
-    ({ residentialUnit }) =>
-      residentialUnit.externalOrganizationId === organizationId
-  );
-  return !hasActive && access.units.length === 1
-    ? access.units[0]?.residentialUnit._id
-    : undefined;
-};
 
 export const UnitAccessMessage = UiSchema.TaggedEnum({
   ChangedAccess: {},
@@ -40,11 +24,6 @@ export const UnitAccessMessage = UiSchema.TaggedEnum({
   SettledEnterUnit: {},
 });
 type UnitAccessMessage = typeof UnitAccessMessage.Type;
-
-const enter = (residentialUnitId: typeof ResidentialUnitId.Type) =>
-  EnterUnit.make({ residentialUnitId, thenOpenApp: false }).pipe(
-    Command.map(() => UnitAccessMessage.SettledEnterUnit())
-  );
 
 /**
  * `/app`: loads `MyAccess`, answers pending Invitaciones, auto-enters a lone
@@ -67,11 +46,7 @@ export const UnitAccessScreenNoDeps = Html.component({
     access: {
       query: MyAccess,
       args: () => ({}),
-      onChange: (result) =>
-        AsyncResult.isSuccess(result) &&
-        Predicate.isNotNull(Result.getOrNull(result.value))
-          ? UnitAccessMessage.ChangedAccess()
-          : undefined,
+      onChange: () => UnitAccessMessage.ChangedAccess(),
     },
   },
 }).make({
@@ -84,22 +59,32 @@ export const UnitAccessScreenNoDeps = Html.component({
         : null;
       if (Predicate.isNull(access)) return $.model;
 
-      const unitId = autoEnterUnitIdOf(access, $.props.organizationId);
+      const [onlyUnit] = access.units;
+      const unitId = onlyUnit?.residentialUnit._id;
       const mustAutoEnter =
+        access.units.length === 1 &&
+        onlyUnit?.residentialUnit.externalOrganizationId !==
+          $.props.organizationId &&
         Predicate.isNotUndefined(unitId) &&
         !$.model.hasAutoEntered &&
         Predicate.isNull($.model.enteringUnitId);
       if (!mustAutoEnter) return $.model;
 
       return $.evolve({ enteringUnitId: unitId, hasAutoEntered: true }).run(
-        enter(unitId)
+        Command.as(
+          EnterUnit.make({ residentialUnitId: unitId, thenOpenApp: false }),
+          UnitAccessMessage.SettledEnterUnit()
+        )
       );
     },
     ClickedEnterUnit: ($, { residentialUnitId }) =>
       Predicate.isNotNull($.model.enteringUnitId)
         ? $.model
         : $.evolve({ enteringUnitId: residentialUnitId }).run(
-            enter(residentialUnitId)
+            Command.as(
+              EnterUnit.make({ residentialUnitId, thenOpenApp: false }),
+              UnitAccessMessage.SettledEnterUnit()
+            )
           ),
     SettledEnterUnit: ($) => $.evolve({ enteringUnitId: null }),
   },
@@ -121,8 +106,8 @@ export const UnitAccessScreenNoDeps = Html.component({
           .class('grid gap-4 sm:grid-cols-2')
           .attr('aria-busy', 'true')
           .children(
-            Skeleton(h, { class: 'h-28' }),
-            Skeleton(h, { class: 'h-28' })
+            Skeleton(h, { class: tw`h-28` }),
+            Skeleton(h, { class: tw`h-28` })
           ),
       ]);
 
@@ -144,7 +129,7 @@ export const UnitAccessScreenNoDeps = Html.component({
           .class('flex items-center gap-2 text-sm text-muted-foreground')
           .attr('role', 'status')
           .children(
-            Icon(h, icons.LoaderCircle, { class: 'size-4 animate-spin' }),
+            Icon(h, icons.LoaderCircle, { class: tw`size-4 animate-spin` }),
             'Sincronizando tu cuenta…'
           ),
       ]);
@@ -167,7 +152,8 @@ export const UnitAccessScreenNoDeps = Html.component({
     const hasInvitations = value.pendingInvitations.length > 0;
     const invitations =
       hasInvitations &&
-      PendingInvitations(h, {
+      PendingInvitationsFeature.render(h, {
+        fallback: () => h.text(''),
         key: 'invitations',
         props: { invitations: value.pendingInvitations },
       });

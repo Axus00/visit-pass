@@ -19,6 +19,7 @@ import {
   cn,
   icons,
   menuClasses,
+  tw,
 } from '@repo/ui';
 
 import { ApartmentList } from '#apartments/queries/ApartmentList';
@@ -144,12 +145,11 @@ export class RemoveApartment extends Command.Service<RemoveApartment>()(
 }
 
 const ApartmentsPanelModel = Schema.Struct({
-  form: Schema.NullOr(
-    Schema.Struct({
-      apartment: Schema.NullOr(ApartmentsShared.ApartmentsDocSchema),
-      grouping: Schema.String,
-    })
-  ),
+  form: Schema.Struct({
+    open: Schema.Boolean,
+    apartment: Schema.NullOr(ApartmentsShared.ApartmentsDocSchema),
+    grouping: Schema.String,
+  }),
   removal: Schema.NullOr(ApartmentsShared.ApartmentsDocSchema),
   removing: Schema.Boolean,
 });
@@ -219,11 +219,10 @@ const ActiveTile = ApartmentsPanelDef.fragment(
               .class('max-w-full truncate text-sm font-semibold tabular-nums'),
             h
               .span(
-                Icon(h, icons.Users, { class: 'size-3' }),
+                Icon(h, icons.Users, { class: tw`size-3` }),
                 String(residentCount),
                 Icon(h, icons.Ellipsis, {
-                  class:
-                    'absolute right-1 bottom-1 size-3.5 text-muted-foreground',
+                  class: tw`absolute right-1 bottom-1 size-3.5 text-muted-foreground`,
                 })
               )
               .class(
@@ -275,7 +274,7 @@ const GroupCard = ApartmentsPanelDef.fragment(
       Predicate.isNotNull(grouping) && Predicate.isNotNull(word);
 
     const header = CardHeader(h).children(
-      CardTitle(h, { class: 'text-lg wrap-anywhere' }).children(title),
+      CardTitle(h, { class: tw`text-lg wrap-anywhere` }).children(title),
       CardDescription(h).children(
         `${countOf(items.length, ...APARTMENT_WORDS)} · ${countOf(residentCount, ...RESIDENT_WORDS)}`
       ),
@@ -331,22 +330,29 @@ const GroupCard = ApartmentsPanelDef.fragment(
 
 /** The Administrador's Apartamentos: totals, Agrupación cards, tiles, and dialogs. */
 export const ApartmentsPanelNoDeps = ApartmentsPanelDef.make({
-  init: () => ({ form: null, removal: null, removing: false }),
+  init: () => ({
+    form: { open: false, apartment: null, grouping: '' },
+    removal: null,
+    removing: false,
+  }),
   update: {
     OpenedApartmentForm: ($, { apartment, grouping }) =>
-      $.evolve({ form: { apartment, grouping } }),
-    ClosedApartmentForm: ($) => $.evolve({ form: null }),
+      $.evolve({ form: { open: true, apartment, grouping } }),
+    ClosedApartmentForm: ($) =>
+      $.evolve({ form: { ...$.model.form, open: false } }),
     RequestedRemoveApartment: ($, { apartment }) =>
       $.evolve({ removal: apartment }),
     RequestedCloseRemoval: ($) => $.evolve({ removal: null }),
-    SubmittedRemoval: ($) =>
-      $.model.removing || Predicate.isNull($.model.removal)
-        ? $.model
-        : $.evolve({ removing: true }).run(
-            RemoveApartment.make({ apartmentId: $.model.removal._id }).pipe(
-              Command.as(ApartmentsPanelMessage.SettledRemoval())
-            )
-          ),
+    SubmittedRemoval: ($) => {
+      const { removing, removal } = $.model;
+      const cannotRemove = removing || Predicate.isNull(removal);
+      if (cannotRemove) return $.model;
+      return $.evolve({ removing: true }).run(
+        RemoveApartment.make({ apartmentId: removal._id }).pipe(
+          Command.as(ApartmentsPanelMessage.SettledRemoval())
+        )
+      );
+    },
     SettledRemoval: ($) => $.evolve({ removing: false, removal: null }),
   },
   view: (h, model) => {
@@ -368,7 +374,7 @@ export const ApartmentsPanelNoDeps = ApartmentsPanelDef.make({
       apartments?._tag === 'Success' && memberships?._tag === 'Success';
     if (!loaded)
       return h
-        .div(Skeleton(h, { class: 'h-40' }), Skeleton(h, { class: 'h-40' }))
+        .div(Skeleton(h, { class: tw`h-40` }), Skeleton(h, { class: tw`h-40` }))
         .class('flex flex-col gap-4');
 
     const apartmentRows = apartments.success;
@@ -434,17 +440,21 @@ export const ApartmentsPanelNoDeps = ApartmentsPanelDef.make({
           actions: isEmpty ? undefined : [addButton],
         }),
         content,
-        Predicate.isNotNull(model.form) &&
-          ApartmentFormDialog(h, {
-            key: `form:${model.form.apartment?._id ?? 'new'}:${model.form.grouping}`,
-            props: {
-              apartment: model.form.apartment,
-              defaultGrouping: model.form.grouping,
-              groupingWord,
-              mobile,
-            },
-            onEmit: () => ApartmentsPanelMessage.ClosedApartmentForm(),
-          }),
+        ApartmentFormDialog(h, {
+          key: JSON.stringify([
+            groupingWord,
+            model.form.grouping,
+            model.form.apartment,
+          ]),
+          props: {
+            open: model.form.open,
+            apartment: model.form.apartment,
+            defaultGrouping: model.form.grouping,
+            groupingWord,
+            mobile,
+          },
+          onEmit: () => ApartmentsPanelMessage.ClosedApartmentForm(),
+        }),
         FormDialog(h, {
           key: 'removal',
           open: Predicate.isNotNull(removal),

@@ -36,7 +36,7 @@ export const RouteErrorScreen = <M>(
         h.div
           .class(cls.icon)
           .children(
-            Icon(h, icons.CircleAlert, { class: 'size-9', strokeWidth: 1.8 })
+            Icon(h, icons.CircleAlert, { class: tw`size-9`, strokeWidth: 1.8 })
           ),
         h.div
           .class('space-y-3')

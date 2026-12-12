@@ -28,7 +28,11 @@ export const ToastRegion = <M, C extends View.Input<M, any>>(
   }
 ) =>
   ToastProvider(h, {
-    props: { timeout: toastTimeout, limit: 3 },
+    props: {
+      timeout: toastTimeout,
+      limit: 3,
+      swipeDirections: mobile ? ['up'] : ['down', 'right'],
+    },
     view: (parts) => {
       const position = {
         'data-y-position': mobile ? 'top' : 'bottom',
@@ -92,11 +96,13 @@ export const ToastRegion = <M, C extends View.Input<M, any>>(
           );
         return parts
           .root({ element, toast })
+          .attr('data-expanded', String(parts.expanded))
           .style({
             '--index': String(index),
             '--toasts-before': String(index),
             '--z-index': String(parts.toasts.length - index),
-            '--offset': 'var(--toast-offset-y, 0px)',
+            '--offset':
+              'calc(var(--toast-offset-y, 0px) + var(--gap) * var(--index))',
             '--initial-height': 'var(--toast-height, auto)',
           })
           .children(

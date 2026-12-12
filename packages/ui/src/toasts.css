@@ -31,3 +31,30 @@
 [data-sonner-toaster][popover]::backdrop {
   display: none;
 }
+
+/* The kit supplies the drag distance and the direction on release. */
+[data-sonner-toast] {
+  --swipe-amount-x: var(--toast-swipe-movement-x, 0px);
+  --swipe-amount-y: var(--toast-swipe-movement-y, 0px);
+}
+
+[data-sonner-toast][data-swiping] {
+  transform: var(--y) translate(var(--swipe-amount-x), var(--swipe-amount-y));
+  user-select: none;
+}
+
+[data-sonner-toast][data-swipe-direction] {
+  animation: 200ms ease-out forwards;
+}
+
+[data-sonner-toast][data-swipe-direction='up'] {
+  animation-name: swipe-out-up;
+}
+
+[data-sonner-toast][data-swipe-direction='down'] {
+  animation-name: swipe-out-down;
+}
+
+[data-sonner-toast][data-swipe-direction='right'] {
+  animation-name: swipe-out-right;
+}

@@ -89,18 +89,20 @@ export const UserAvatarMenuNoDeps = Html.component({
   ],
   view: (h, model) => {
     const { user } = h.props;
-    const displayName =
-      user.firstName || user.lastName
-        ? userDisplayName(user.firstName, user.lastName)
-        : 'Sesión iniciada';
+    const hasName = Boolean(user.firstName || user.lastName);
+    const displayName = hasName
+      ? userDisplayName(user.firstName, user.lastName)
+      : 'Sesión iniciada';
+    const profile = { value: 'profile', label: 'Mi perfil' };
+    const signout = { value: 'signout', label: 'Cerrar sesión' };
     const items = [
-      { value: 'profile', label: 'Mi perfil' },
+      profile,
       ...themeOptions.map(({ value, label }) => ({
         value,
         label,
         checked: value === model.preference,
       })),
-      { value: 'signout', label: 'Cerrar sesión' },
+      signout,
     ];
     const identity = h.div
       .class('px-2 py-2')
@@ -119,26 +121,6 @@ export const UserAvatarMenuNoDeps = Html.component({
       props: { items, align: 'end', sideOffset: 4, popupClass: 'w-64' },
       onEmit: { Picked: ({ value }) => UserMenuMessage.PickedItem({ value }) },
       view: (menu) => {
-        const link = (value: string, href: string, icon: Icon, label: string) =>
-          h.div.attrs(groupAttrs).children(
-            menu
-              .linkItem({
-                element: h.a
-                  .attrs({ ...itemAttrs, href })
-                  .class(menuClasses.item),
-                value,
-              })
-              .children(Icon(h, icon), label)
-          );
-        const indicator = (value: string) =>
-          h.span
-            .attr('data-slot', 'dropdown-menu-radio-item-indicator')
-            .class(menuClasses.itemIndicator)
-            .children(
-              menu
-                .radioItemIndicator({ element: h.span, value })
-                ?.children(Icon(h, icons.Check))
-            );
         const trigger = menu
           .trigger({
             element: h.button
@@ -155,11 +137,15 @@ export const UserAvatarMenuNoDeps = Html.component({
             menu.popup(h.div).children(
               identity,
               menu.separator(h.div),
-              link(
-                'profile',
-                AppRoute.Profile.href(),
-                icons.UserRound,
-                'Mi perfil'
+              h.div.attrs(groupAttrs).children(
+                menu
+                  .linkItem({
+                    element: h.a
+                      .attrs({ ...itemAttrs, href: AppRoute.Profile.href() })
+                      .class(menuClasses.item),
+                    value: profile.value,
+                  })
+                  .children(Icon(h, icons.UserRound), profile.label)
               ),
               menu.separator(h.div),
               menu
@@ -185,16 +171,34 @@ export const UserAvatarMenuNoDeps = Html.component({
                             .class(menuClasses.checkableItem),
                           value,
                         })
-                        .children(indicator(value), Icon(h, icon), label)
+                        .children(
+                          h.span
+                            .attr(
+                              'data-slot',
+                              'dropdown-menu-radio-item-indicator'
+                            )
+                            .class(menuClasses.itemIndicator)
+                            .children(
+                              menu
+                                .radioItemIndicator({ element: h.span, value })
+                                ?.children(Icon(h, icons.Check))
+                            ),
+                          Icon(h, icon),
+                          label
+                        )
                     )
                   )
                 ),
               menu.separator(h.div),
-              link(
-                'signout',
-                AppRoute.SignOut.href(),
-                icons.LogOut,
-                'Cerrar sesión'
+              h.div.attrs(groupAttrs).children(
+                menu
+                  .linkItem({
+                    element: h.a
+                      .attrs({ ...itemAttrs, href: AppRoute.SignOut.href() })
+                      .class(menuClasses.item),
+                    value: signout.value,
+                  })
+                  .children(Icon(h, icons.LogOut), signout.label)
               )
             )
           );

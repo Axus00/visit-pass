@@ -12,6 +12,7 @@ import {
   CardTitle,
   Icon,
   icons,
+  tw,
 } from '@repo/ui';
 
 import { toastedMutation } from '#common/commands/Toasts';
@@ -79,21 +80,21 @@ export const UnitSettingsPanelNoDeps = Html.component({
             'Define cómo se identifican los Apartamentos de la unidad.',
           ],
         }),
-        Card(h, { class: 'max-w-2xl' })
+        Card(h, { class: tw`max-w-2xl` })
           .attr('data-size', 'default')
           .children(
             CardHeader(h).children(
               CardTitle(h, {
-                class: 'flex items-center gap-2 text-lg',
+                class: tw`flex items-center gap-2 text-lg`,
               }).children(
-                Icon(h, icons.Building2, { class: 'size-5 text-primary' }),
+                Icon(h, icons.Building2, { class: tw`size-5 text-primary` }),
                 'Agrupaciones'
               ),
               CardDescription(h).children(
                 'Elige cómo se llama cada grupo de Apartamentos. Si cada número es único en la unidad, puedes elegir «Sin Agrupaciones».'
               )
             ),
-            CardContent(h, { class: 'flex flex-col gap-2' }).children(
+            CardContent(h, { class: tw`flex flex-col gap-2` }).children(
               OptionSelect(h, {
                 key: 'grouping-word',
                 props: {

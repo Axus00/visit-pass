@@ -51,14 +51,12 @@ const WorkspaceStandIn = Html.component({
           props: { groupingWord: 'torre' },
           fallback: () => h.text(''),
         }),
-        model.dialog
-          ? ApartmentFormDialogFeature.render(h, {
-              key: 'apartment',
-              props: { groupingWord: 'torre', mobile: false },
-              onEmit: { Closed: () => WorkspaceStandInMessage.ClosedDialog() },
-              fallback: () => h.text(''),
-            })
-          : null
+        ApartmentFormDialogFeature.render(h, {
+          key: 'apartment',
+          props: { open: model.dialog, groupingWord: 'torre', mobile: false },
+          onEmit: { Closed: () => WorkspaceStandInMessage.ClosedDialog() },
+          fallback: () => h.text(''),
+        })
       ),
   })
   .pipe(Component.provide(ApartmentsFeaturesLive));
