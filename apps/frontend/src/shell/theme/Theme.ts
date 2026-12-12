@@ -60,6 +60,15 @@ export class Theme extends Context.Service<
   static readonly layer: Layer.Layer<Theme> = Layer.effect(
     Theme,
     Effect.gen(function* () {
+      // The build-time render of `/` has no document: the page's inline
+      // script applies the stored theme, and the browser's Layer follows it.
+      if (Predicate.isUndefined(globalThis.document))
+        return Theme.of({
+          changes: Stream.make(initialThemeState),
+          get: Effect.succeed(initialThemeState),
+          set: () => Effect.void,
+        });
+
       let sessionPreference: ThemePreference = 'system';
       let current: ThemeState = initialThemeState;
       const media = Predicate.isFunction(globalThis.matchMedia)

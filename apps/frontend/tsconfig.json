@@ -4,7 +4,7 @@
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.tsbuildinfo",
     "exactOptionalPropertyTypes": true,
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node", "effect/ui/html/HtmlServerViteDocument"]
   },
   "include": ["src", "vite.config.ts", "vitest.config.ts"]
 }

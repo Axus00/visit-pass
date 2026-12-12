@@ -40,13 +40,16 @@ const isBareSpecifier = (source: string) =>
 /**
  * App modules get the fixture adapters for the two boundary packages. Files
  * under `tools/effect-ui` resolve packages as the app's entry would, so the
- * adapters import the real `@confect/js`, AuthKit and the app's Effect.
+ * adapters import the real `@confect/js`, AuthKit and the app's Effect. The
+ * build-time render of `/` runs in Node and calls neither boundary, so it
+ * keeps the real packages; the adapters need a browser window.
  */
 const fixtureBoundaries = {
   name: 'visit-pass-fixture-boundaries',
   enforce: 'pre' as const,
   async resolveId(
     this: {
+      environment: { name: string };
       resolve: (
         source: string,
         importer: string,
@@ -57,6 +60,8 @@ const fixtureBoundaries = {
     importer: string | undefined,
     options: Record<string, unknown>
   ) {
+    const isBrowserBuild = this.environment.name === 'client';
+    if (!isBrowserBuild) return null;
     if (Predicate.isUndefined(importer)) return null;
     const importerPath = importer.split('?')[0] ?? importer;
 

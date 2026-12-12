@@ -1,4 +1,5 @@
-import { Predicate, Schema, Stream } from 'effect';
+import type { WebSocketClient } from '@confect/js';
+import { type Layer, Predicate, Schema, Stream } from 'effect';
 import {
   Command,
   Component,
@@ -29,7 +30,7 @@ import { SignInPage } from '#pages/signin/SignInPage';
 import { SignOutCallbackPage } from '#pages/signout-callback/SignOutCallbackPage';
 import { SignOutPage } from '#pages/signout/SignOutPage';
 import { SignUpPage } from '#pages/signup/SignUpPage';
-import { Session, liveAuthKit } from '#session/services/Session';
+import { Session } from '#session/services/Session';
 import {
   NotFoundScreen,
   RouteErrorScreen,
@@ -209,17 +210,11 @@ export const SessionHost = SessionHostNoDeps.pipe(
   ])
 );
 
-/** The app over the live AuthKit client and Convex connection. */
-export const App = SessionHost.pipe(
-  Component.provide([
-    Session.layerLive({
-      convexUrl: env.VITE_CONVEX_URI,
-      authKit: liveAuthKit({
-        clientId: env.VITE_WORKOS_CLIENT_ID,
-        location: window.location,
-        isDevServer: env.DEV,
-      }),
-    }),
-    Toaster.layer,
-  ])
-);
+/**
+ * The app over a session and its Convex connection: the browser passes the
+ * live AuthKit client, and the build-time render of `/` one that never
+ * resolves, so the page module reads no browser global.
+ */
+export const appWithSession = (
+  session: Layer.Layer<Session | WebSocketClient.WebSocketClient>
+) => SessionHost.pipe(Component.provide([session, Toaster.layer]));

@@ -127,7 +127,8 @@ jobs:
                 has: [{ type: 'host', value: '[^.]+\\.vercel\\.app' }],
                 check: true,
               },
-              { src: '/(.*)', dest: '/index.html' },
+              // `/` is the prerendered landing page; every other URL gets the app shell.
+              { src: '/(.*)', dest: '/app-shell.html' },
             ],
           }));
           JS
