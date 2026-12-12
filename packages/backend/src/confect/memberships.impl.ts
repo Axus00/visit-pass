@@ -348,6 +348,10 @@ const listImpl = FunctionImpl.make(
     })
 );
 
+const initialDelivery = Predicate.isUndefined(env.RESEND_FROM_EMAIL)
+  ? 'skipped'
+  : 'sending';
+
 const inviteImpl = FunctionImpl.make(
   databaseSchema,
   membershipsSpec,
@@ -360,6 +364,7 @@ const inviteImpl = FunctionImpl.make(
       return yield* Memberships.inviteMembership({
         residentialUnitId: residentialUnit._id,
         dto: args,
+        initialDelivery,
         invitedByMembershipId: membership._id,
       });
     })
@@ -395,7 +400,7 @@ const resendInvitationImpl = FunctionImpl.make(
         .table('memberships')
         .patch(target._id, {
           invitationExpiresAt,
-          invitationDelivery: 'sending',
+          invitationDelivery: initialDelivery,
         })
         .pipe(
           Effect.catchTag(
@@ -404,7 +409,8 @@ const resendInvitationImpl = FunctionImpl.make(
           )
         );
 
-      yield* Memberships.scheduleInvitationDelivery(target._id);
+      if (initialDelivery === 'sending')
+        yield* Memberships.scheduleInvitationDelivery(target._id);
 
       return null;
     })

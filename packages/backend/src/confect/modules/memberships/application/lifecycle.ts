@@ -118,6 +118,7 @@ export const inviteMembership = Effect.fn('Memberships.inviteMembership')(
   function* (args: {
     residentialUnitId: Id<'residentialUnits'>;
     dto: Domain.InviteMembershipDto;
+    initialDelivery: 'sending' | 'skipped';
     invitedByMembershipId?: Id<'memberships'>;
   }) {
     const writer = yield* DatabaseWriter;
@@ -163,11 +164,12 @@ export const inviteMembership = Effect.fn('Memberships.inviteMembership')(
         invitedByMembershipId: args.invitedByMembershipId,
         invitationExpiresAt:
           now + Duration.toMillis(Domain.INVITATION_VALIDITY),
-        invitationDelivery: 'sending',
+        invitationDelivery: args.initialDelivery,
       })
       .pipe(Effect.catchTag('DocumentEncodeError', Effect.die));
 
-    yield* scheduleInvitationDelivery(membershipId);
+    if (args.initialDelivery === 'sending')
+      yield* scheduleInvitationDelivery(membershipId);
 
     return membershipId;
   }

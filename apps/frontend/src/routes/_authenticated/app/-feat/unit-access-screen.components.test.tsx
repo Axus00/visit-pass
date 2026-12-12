@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import * as Predicate from 'effect/Predicate';
 import * as Result from 'effect/Result';
@@ -90,6 +91,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 const renderScreen = () =>
@@ -223,5 +225,39 @@ describe('UnitAccessScreen', () => {
 
     expect(screen.getByRole('tab', { name: 'Membresías' })).toBeDefined();
     expect(screen.getByRole('tab', { name: 'Apartamentos' })).toBeDefined();
+  });
+
+  it('withdraws a pending Invitación only after confirmation', async () => {
+    stubs.signIn({ userId: 'user_a', organizationId: 'org_Altos' });
+    setAccess(stubs, { units: [unit('Altos', ['administrator'])] });
+    vi.stubGlobal('matchMedia', () => new EventTarget());
+    const pending = {
+      ...invitation(NOW + DAY_MS),
+      status: 'pending',
+      email: 'rosa@example.org',
+      name: 'Rosa',
+      invitationDelivery: 'skipped',
+    };
+    stubs.setQuery(
+      refs.public.memberships.list,
+      QueryResult.succeed([pending]) as never
+    );
+    stubs.mutation.mockResolvedValue(Result.succeed(null));
+    renderScreen();
+
+    const withdraw = screen.getByRole('button', { name: 'Retirar' });
+    fireEvent.click(withdraw);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    expect(stubs.mutation).not.toHaveBeenCalled();
+
+    fireEvent.click(withdraw);
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Retirar Invitación',
+    });
+    expect(dialog.textContent).toContain(pending.email);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retirar' }));
+    expect(stubs.mutation).toHaveBeenCalledExactlyOnceWith({
+      membershipId: pending._id,
+    });
   });
 });

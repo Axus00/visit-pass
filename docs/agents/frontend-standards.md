@@ -47,7 +47,7 @@ AppRouteFeat.ExampleWorkflowPanel;
 
 ## Toast notifications
 
-- Use `toast` from `@repo/ui` (Sonner) for pending, success, and failure feedback from user actions.
+- Use `toast` from `@repo/ui` (Sonner) for success and failure feedback from user actions. Disable the action while it runs. Show a pending toast when the interface gives no other pending feedback.
 
 ## Mobile overlays
 

@@ -37,23 +37,31 @@ export function MembershipsPanel({
   const memberships = useQuery(refs.public.memberships.list, {});
   const apartments = useQuery(refs.public.apartments.list, {});
   const revoke = useMutation(refs.public.memberships.revoke);
+  const withdrawInvitation = useMutation(
+    refs.public.memberships.withdrawInvitation
+  );
   const [isInviteOpen, setIsInviteOpen] = useState(false);
-  const [membershipToRevoke, setMembershipToRevoke] =
+  const [selectedMembership, setSelectedMembership] =
     useState<MembershipSummary | null>(null);
-  const [isRevoking, setIsRevoking] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const revokeMembership = async (membership: MembershipSummary) => {
-    setIsRevoking(true);
-    const result = await revoke({ membershipId: membership._id });
-    setIsRevoking(false);
+  const isWithdrawal = selectedMembership?.status === 'pending';
+
+  const confirmRemoval = async (membership: MembershipSummary) => {
+    setIsSubmitting(true);
+    const remove = isWithdrawal ? withdrawInvitation : revoke;
+    const result = await remove({ membershipId: membership._id });
+    setIsSubmitting(false);
 
     if (Result.isFailure(result)) {
       toast.error(formatUnitAccessError(result.failure));
       return;
     }
 
-    toast.success('Membresía revocada.');
-    setMembershipToRevoke(null);
+    toast.success(
+      isWithdrawal ? 'Invitación retirada.' : 'Membresía revocada.'
+    );
+    setSelectedMembership(null);
   };
 
   if (QueryResult.isFailure(memberships))
@@ -85,7 +93,7 @@ export function MembershipsPanel({
               groupingWord={groupingWord}
               isOwnMembership={ownMembershipIds.includes(membership._id)}
               now={now}
-              onRevoke={setMembershipToRevoke}
+              onRemove={setSelectedMembership}
             />
           ))}
         </ul>
@@ -99,33 +107,37 @@ export function MembershipsPanel({
       />
 
       <CommonUI.FormDialog
-        open={Predicate.isNotNull(membershipToRevoke)}
+        open={Predicate.isNotNull(selectedMembership)}
         onOpenChange={(open) => {
           if (open) return;
 
-          setMembershipToRevoke(null);
+          setSelectedMembership(null);
         }}
-        title="Revocar Membresía"
-        description={`La Membresía de ${membershipToRevoke?.name ?? ''} se revoca de inmediato y no se puede deshacer. Volver a invitar a la persona crea una Membresía nueva.`}
+        title={isWithdrawal ? 'Retirar Invitación' : 'Revocar Membresía'}
+        description={
+          isWithdrawal
+            ? `Si retiras la Invitación, ${selectedMembership.email} ya no podrá aceptarla.`
+            : `La Membresía de ${selectedMembership?.name ?? ''} se revoca de inmediato y no se puede deshacer. Volver a invitar a la persona crea una Membresía nueva.`
+        }
         onSubmit={() => {
           // Ctrl/Cmd+Enter submits even while the button is disabled.
-          if (isRevoking) return;
-          if (Predicate.isNull(membershipToRevoke)) return;
+          if (isSubmitting) return;
+          if (Predicate.isNull(selectedMembership)) return;
 
-          void revokeMembership(membershipToRevoke);
+          void confirmRemoval(selectedMembership);
         }}
         actions={
           <>
             <Button
               type="button"
               variant="outline"
-              disabled={isRevoking}
-              onClick={() => setMembershipToRevoke(null)}
+              disabled={isSubmitting}
+              onClick={() => setSelectedMembership(null)}
             >
               Cancelar
             </Button>
-            <Button type="submit" variant="destructive" disabled={isRevoking}>
-              Revocar
+            <Button type="submit" variant="destructive" disabled={isSubmitting}>
+              {isWithdrawal ? 'Retirar' : 'Revocar'}
             </Button>
           </>
         }
@@ -141,19 +153,16 @@ function MembershipListItem({
   groupingWord,
   isOwnMembership,
   now,
-  onRevoke,
+  onRemove,
 }: {
   membership: MembershipSummary;
   groupingWord: GroupingWord;
   isOwnMembership: boolean;
   now: number;
-  onRevoke: (membership: MembershipSummary) => void;
+  onRemove: (membership: MembershipSummary) => void;
 }) {
   const resendInvitation = useMutation(
     refs.public.memberships.resendInvitation
-  );
-  const withdrawInvitation = useMutation(
-    refs.public.memberships.withdrawInvitation
   );
   const updateOccupancyType = useMutation(
     refs.public.memberships.updateOccupancyType
@@ -182,20 +191,7 @@ function MembershipListItem({
       return;
     }
 
-    toast.success('Invitación reenviada.');
-  };
-
-  const withdraw = async () => {
-    setIsBusy(true);
-    const result = await withdrawInvitation({ membershipId: membership._id });
-    setIsBusy(false);
-
-    if (Result.isFailure(result)) {
-      toast.error(formatUnitAccessError(result.failure));
-      return;
-    }
-
-    toast.success('Invitación retirada.');
+    toast.success('Solicitud de reenvío registrada.');
   };
 
   const changeOccupancyType = async (occupancyType: OccupancyType) => {
@@ -259,7 +255,7 @@ function MembershipListItem({
             variant="outline"
             size="sm"
             disabled={isBusy}
-            onClick={() => void withdraw()}
+            onClick={() => onRemove(membership)}
           >
             Retirar
           </Button>
@@ -275,7 +271,7 @@ function MembershipListItem({
             variant="destructive"
             size="sm"
             disabled={isBusy}
-            onClick={() => onRevoke(membership)}
+            onClick={() => onRemove(membership)}
           >
             Revocar
           </Button>

@@ -340,6 +340,31 @@ describe('memberships: Invitación and acceptance', () => {
   );
 
   it.effect(
+    'shows no email immediately on invite and resend without a sender',
+    () =>
+      Effect.gen(function* () {
+        const confect = yield* TestConfect.TestConfect;
+        const world = yield* confect.run(seedWorld, World);
+        const admin = confect.withIdentity(northAdmin);
+        const membershipId = yield* admin.mutation(
+          refs.public.memberships.invite,
+          inviteRosaAsResident(world.northApartment)
+        );
+        const created = yield* admin.query(refs.public.memberships.list, {});
+        yield* admin.mutation(refs.public.memberships.resendInvitation, {
+          membershipId,
+        });
+        const resent = yield* admin.query(refs.public.memberships.list, {});
+        for (const rows of [created, resent]) {
+          EffectVitestUtils.strictEqual(
+            rows.find((row) => row._id === membershipId)?.invitationDelivery,
+            'skipped'
+          );
+        }
+      }).pipe(Effect.provide(TestConfect.layer))
+  );
+
+  it.effect(
     'gives an expired Invitación another 30 days when it is resent',
     () =>
       Effect.gen(function* () {

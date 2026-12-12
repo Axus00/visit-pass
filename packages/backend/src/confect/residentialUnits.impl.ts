@@ -3,6 +3,8 @@ import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as Predicate from 'effect/Predicate';
 
+import { env } from '#convex/_generated/server';
+
 import refs from './_generated/refs';
 import databaseSchema from './_generated/schema';
 import {
@@ -123,6 +125,9 @@ const insertWithFirstAdministratorImpl = FunctionImpl.make(
       // A brand-new unit has no Apartamento or Membresía an Administrador could clash with.
       yield* Memberships.inviteMembership({
         residentialUnitId,
+        initialDelivery: Predicate.isUndefined(env.RESEND_FROM_EMAIL)
+          ? 'skipped'
+          : 'sending',
         dto: { ...args.firstAdministrator, role: 'administrator' },
       }).pipe(Effect.orDie);
 
