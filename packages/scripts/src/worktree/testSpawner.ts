@@ -5,10 +5,11 @@
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as PlatformError from 'effect/PlatformError';
+import * as Redacted from 'effect/Redacted';
 import * as Sink from 'effect/Sink';
 import * as Stream from 'effect/Stream';
-import * as ChildProcess from 'effect/unstable/process/ChildProcess';
-import * as Spawner from 'effect/unstable/process/ChildProcessSpawner';
+import * as ChildProcess from 'effect/process/ChildProcess';
+import * as Spawner from 'effect/process/ChildProcessSpawner';
 
 import * as CliRunner from './cliRunner.ts';
 
@@ -30,6 +31,10 @@ type RecordedInvocation = {
 };
 
 const bytes = (text: string) => Stream.encodeText(Stream.succeed(text));
+
+// Commands may carry `Redacted` words; the recording never holds their values.
+const plainWord = (word: string | Redacted.Redacted<string> | undefined) =>
+  Redacted.isRedacted(word) ? '[redacted]' : word;
 
 /**
  * @param respond Chooses the recorded response for an invocation.
@@ -53,12 +58,20 @@ const recordedSpawnerLayer = (
         }
 
         const invocationRedactor = yield* CliRunner.InvocationRedactor;
+        const commandEnvironment = Object.fromEntries(
+          Object.entries(command.options.env ?? {}).map(([key, value]) => [
+            key,
+            plainWord(value),
+          ])
+        );
         const effectiveEnvironment = command.options.extendEnv
-          ? { ...inheritedEnvironment, ...command.options.env }
-          : { ...command.options.env };
+          ? { ...inheritedEnvironment, ...commandEnvironment }
+          : commandEnvironment;
         const invocation: RecordedInvocation = {
           command: command.command,
-          args: invocationRedactor.redactArgs(command.args),
+          args: invocationRedactor.redactArgs(
+            command.args.map((word) => plainWord(word) ?? '')
+          ),
           env: invocationRedactor.redactEnvironment(effectiveEnvironment),
           cwd: command.options.cwd,
         };
@@ -76,6 +89,10 @@ const recordedSpawnerLayer = (
                 exitCode: Effect.succeed(
                   Spawner.ExitCode(response.exitCode ?? 0)
                 ),
+                exitStatus: Effect.succeed({
+                  _tag: 'Exited',
+                  code: Spawner.ExitCode(response.exitCode ?? 0),
+                }),
                 isRunning: Effect.succeed(false),
                 kill: () => Effect.void,
                 stdin: Sink.drain,

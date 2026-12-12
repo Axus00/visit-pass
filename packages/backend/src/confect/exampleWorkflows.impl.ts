@@ -1,16 +1,16 @@
-import { FunctionImpl, GroupImpl } from '@confect/server';
 import * as Clock from 'effect/Clock';
 import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 
 import refs from './_generated/refs';
-import databaseSchema from './_generated/schema';
+import { FunctionImpl, GroupImpl } from './_generated/server';
 import {
   DatabaseReader,
   DatabaseWriter,
   MutationRunner,
 } from './_generated/services';
+import exampleWorkflowRunsTable from './_generated/tables/exampleWorkflowRuns';
 import {
   exampleWorkflow,
   handleExampleWorkflowComplete,
@@ -30,53 +30,44 @@ const SIMULATED_LATENCY = Duration.seconds(2);
 // Public
 // -*******************************************************************************-
 
-const startImpl = FunctionImpl.make(
-  databaseSchema,
-  exampleWorkflowsSpec,
-  'start',
-  (args) =>
-    Effect.gen(function* () {
-      const identity = yield* Authentication.CurrentUserIdentity;
-      const writer = yield* DatabaseWriter;
-      const mutationRunner = yield* MutationRunner;
+const startImpl = FunctionImpl.make(exampleWorkflowsSpec, 'start', (args) =>
+  Effect.gen(function* () {
+    const identity = yield* Authentication.CurrentUserIdentity;
+    const writer = yield* DatabaseWriter;
+    const { runMutation } = yield* MutationRunner;
 
-      const runId = yield* writer
-        .table('exampleWorkflowRuns')
-        .insert({
-          requestedBy: identity.tokenIdentifier,
-          input: args.input,
-          status: 'inProgress',
-        })
-        .pipe(Effect.catchTag('DocumentEncodeError', Effect.die));
+    const runId = yield* writer
+      .table(exampleWorkflowRunsTable)
+      .insert({
+        requestedBy: identity.tokenIdentifier,
+        input: args.input,
+        status: 'inProgress',
+      })
+      .pipe(Effect.catchTag('DocumentEncodeError', Effect.die));
 
-      yield* mutationRunner(
-        refs.internal.exampleWorkflows.startExampleWorkflow,
-        { runId }
-      ).pipe(Effect.catchTag('SchemaError', Effect.die));
+    yield* runMutation(refs.internal.exampleWorkflows.startExampleWorkflow, {
+      runId,
+    }).pipe(Effect.catchTag('SchemaError', Effect.die));
 
-      return runId;
-    })
+    return runId;
+  })
 );
 
-const listMineImpl = FunctionImpl.make(
-  databaseSchema,
-  exampleWorkflowsSpec,
-  'listMine',
-  () =>
-    Effect.gen(function* () {
-      const identity = yield* Authentication.CurrentUserIdentity;
-      const reader = yield* DatabaseReader;
+const listMineImpl = FunctionImpl.make(exampleWorkflowsSpec, 'listMine', () =>
+  Effect.gen(function* () {
+    const identity = yield* Authentication.CurrentUserIdentity;
+    const reader = yield* DatabaseReader;
 
-      return yield* reader
-        .table('exampleWorkflowRuns')
-        .index(
-          'by_requestedBy',
-          (q) => q.eq('requestedBy', identity.tokenIdentifier),
-          'desc'
-        )
-        .take(LIST_MINE_LIMIT)
-        .pipe(Effect.catchTag('DocumentDecodeError', Effect.die));
-    })
+    return yield* reader
+      .table(exampleWorkflowRunsTable)
+      .index(
+        'by_requestedBy',
+        (q) => q.eq('requestedBy', identity.tokenIdentifier),
+        'desc'
+      )
+      .take(LIST_MINE_LIMIT)
+      .pipe(Effect.catchTag('DocumentDecodeError', Effect.die));
+  })
 );
 
 // -*******************************************************************************-
@@ -84,7 +75,6 @@ const listMineImpl = FunctionImpl.make(
 // -*******************************************************************************-
 
 const getRunInputImpl = FunctionImpl.make(
-  databaseSchema,
   exampleWorkflowsSpec,
   'getRunInput',
   (args) =>
@@ -93,18 +83,13 @@ const getRunInputImpl = FunctionImpl.make(
     )
 );
 
-const greetImpl = FunctionImpl.make(
-  databaseSchema,
-  exampleWorkflowsSpec,
-  'greet',
-  (args) =>
-    Effect.sleep(SIMULATED_LATENCY).pipe(
-      Effect.andThen(ExampleWorkflows.greet(args.input))
-    )
+const greetImpl = FunctionImpl.make(exampleWorkflowsSpec, 'greet', (args) =>
+  Effect.sleep(SIMULATED_LATENCY).pipe(
+    Effect.andThen(ExampleWorkflows.greet(args.input))
+  )
 );
 
 const terminalizeRunImpl = FunctionImpl.make(
-  databaseSchema,
   exampleWorkflowsSpec,
   'terminalizeRun',
   (args) =>
@@ -132,7 +117,7 @@ const terminalizeRunImpl = FunctionImpl.make(
       });
 
       yield* writer
-        .table('exampleWorkflowRuns')
+        .table(exampleWorkflowRunsTable)
         .replace(run._id, terminalRun)
         .pipe(Effect.catchTag('DocumentEncodeError', Effect.die));
 
@@ -141,21 +126,18 @@ const terminalizeRunImpl = FunctionImpl.make(
 );
 
 const startExampleWorkflowImpl = FunctionImpl.make(
-  databaseSchema,
   exampleWorkflowsSpec,
   'startExampleWorkflow',
   startExampleWorkflow
 );
 
 const exampleWorkflowImpl = FunctionImpl.make(
-  databaseSchema,
   exampleWorkflowsSpec,
   'exampleWorkflow',
   exampleWorkflow
 );
 
 const handleExampleWorkflowCompleteImpl = FunctionImpl.make(
-  databaseSchema,
   exampleWorkflowsSpec,
   'handleExampleWorkflowComplete',
   handleExampleWorkflowComplete
@@ -165,7 +147,7 @@ const handleExampleWorkflowCompleteImpl = FunctionImpl.make(
 // API
 // -*******************************************************************************-
 
-export default GroupImpl.make(databaseSchema, exampleWorkflowsSpec).pipe(
+export default GroupImpl.make(exampleWorkflowsSpec).pipe(
   Layer.provide(startImpl),
   Layer.provide(listMineImpl),
   Layer.provide(getRunInputImpl),

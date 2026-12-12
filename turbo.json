@@ -22,6 +22,12 @@
       "outputs": ["dist/**", "build/**"],
       "inputs": ["$TURBO_DEFAULT$", ".env.local"]
     },
+    "@repo/frontend-effect#build": {
+      "dependsOn": ["^build"],
+      "env": ["VITE_CONVEX_URI", "VITE_WORKOS_CLIENT_ID", "VITE_PR_PREVIEW"],
+      "outputs": ["dist/**", "build/**"],
+      "inputs": ["$TURBO_DEFAULT$", ".env.local"]
+    },
     "@repo/backend#build": {
       "env": [
         "CONVEX_DEPLOY_KEY",

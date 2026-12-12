@@ -7,20 +7,22 @@ ignoredBuiltDependencies:
   - unrs-resolver
 
 catalog:
-  '@confect/cli': 10.0.0-next.24
-  '@confect/core': 10.0.0-next.24
-  '@confect/react': 10.0.0-next.24
-  '@confect/server': 10.0.0-next.24
-  '@confect/test': 10.0.0-next.24
-  '@effect/atom-react': 4.0.0-rc.117
-  '@effect/platform-node': 4.0.0-rc.117
+  '@confect/cli': 11.1.0
+  '@confect/core': 11.1.0
+  '@confect/js': 11.1.0
+  '@confect/react': 11.1.0
+  '@confect/server': 11.1.0
+  '@confect/test': 11.1.0
+  '@effect/atom-react': 4.2.1
+  '@effect/platform-node': 4.2.1
   '@effect/tsgo': '0.45.0'
-  '@effect/vitest': 4.0.0-rc.117
+  '@effect/vitest': 4.2.1
   '@t3-oss/env-core': 0.13.11
   '@types/node': 24.13.6
   '@typescript/native': 'npm:typescript@7.0.2'
-  convex: 1.46.0
-  effect: 4.0.0-rc.117
+  convex: 1.51.1
+  convex-test: 0.0.67
+  effect: 4.2.1
   oxlint: 1.82.0
   typescript: 6.0.3
   vitest: 5.0.1
@@ -54,16 +56,3 @@ allowBuilds:
   esbuild: true
   sharp: false
 
-# Effect v4 and Confect ship release candidates faster than the release-age gate.
-minimumReleaseAgeExclude:
-  - convex@1.46.0
-  - '@confect/cli@10.0.0-next.24'
-  - '@confect/core@10.0.0-next.24'
-  - '@confect/react@10.0.0-next.24'
-  - '@confect/server@10.0.0-next.24'
-  - '@confect/test@10.0.0-next.24'
-  - '@effect/atom-react@4.0.0-rc.117'
-  - '@effect/platform-node-shared@4.0.0-rc.117'
-  - '@effect/platform-node@4.0.0-rc.117'
-  - '@effect/vitest@4.0.0-rc.117'
-  - effect@4.0.0-rc.117

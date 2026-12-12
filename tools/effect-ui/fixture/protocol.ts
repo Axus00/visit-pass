@@ -30,9 +30,7 @@ export type RefOf<Name extends FunctionName> =
       : never
     : never;
 
-type FunctionTypeOf<Name extends FunctionName> = Ref.GetFunctionType<
-  RefOf<Name>
->;
+type FunctionTypeOf<Name extends FunctionName> = Ref.FunctionType<RefOf<Name>>;
 
 export type QueryName = {
   [Name in FunctionName]: FunctionTypeOf<Name> extends 'query' ? Name : never;

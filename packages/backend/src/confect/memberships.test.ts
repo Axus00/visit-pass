@@ -8,6 +8,10 @@ import type { Id } from '#convex/_generated/dataModel';
 import { Id as IdSchema } from './_generated/id';
 import refs from './_generated/refs';
 import { DatabaseReader, DatabaseWriter } from './_generated/services';
+import apartmentsTable from './_generated/tables/apartments';
+import membershipsTable from './_generated/tables/memberships';
+import residentialUnitsTable from './_generated/tables/residentialUnits';
+import usersTable from './_generated/tables/users';
 import * as Apartments from './modules/apartments';
 import * as Memberships from './modules/memberships';
 import * as TestConfect from './test.setup';
@@ -27,7 +31,7 @@ const seedUser = Effect.fn('seedUser')(function* (
 ) {
   const writer = yield* DatabaseWriter;
 
-  return yield* writer.table('users').insert({
+  return yield* writer.table(usersTable).insert({
     externalId: userKey,
     identityTokenIdentifier: `token|${userKey}`,
     email: `${userKey}@example.test`,
@@ -45,7 +49,7 @@ const seedUser = Effect.fn('seedUser')(function* (
 const seedUnit = Effect.fn('seedUnit')(function* (slug: string) {
   const writer = yield* DatabaseWriter;
 
-  return yield* writer.table('residentialUnits').insert({
+  return yield* writer.table(residentialUnitsTable).insert({
     name: slug,
     slug,
     groupingWord: 'torre',
@@ -60,7 +64,7 @@ const seedApartment = Effect.fn('seedApartment')(function* (
   const writer = yield* DatabaseWriter;
 
   return yield* writer
-    .table('apartments')
+    .table(apartmentsTable)
     .insert({ residentialUnitId, grouping: '1', number });
 });
 
@@ -75,7 +79,7 @@ const seedMembership = Effect.fn('seedMembership')(function* (args: {
 }) {
   const writer = yield* DatabaseWriter;
 
-  return yield* writer.table('memberships').insert({
+  return yield* writer.table(membershipsTable).insert({
     residentialUnitId: args.residentialUnitId,
     role: args.role,
     apartmentId: args.apartmentId,
@@ -922,7 +926,7 @@ describe('apartments', () => {
         Effect.gen(function* () {
           const reader = yield* DatabaseReader;
 
-          return yield* reader.table('apartments').get(otherId);
+          return yield* reader.table(apartmentsTable).get(otherId);
         }),
         Apartments.ApartmentsDocSchema
       );

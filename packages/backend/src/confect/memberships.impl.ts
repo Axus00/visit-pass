@@ -1,4 +1,3 @@
-import { FunctionImpl, GroupImpl } from '@confect/server';
 import * as Clock from 'effect/Clock';
 import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
@@ -9,8 +8,9 @@ import * as Schedule from 'effect/Schedule';
 import { env } from '#convex/_generated/server';
 
 import refs from './_generated/refs';
-import databaseSchema from './_generated/schema';
+import { FunctionImpl, GroupImpl } from './_generated/server';
 import { Auth, DatabaseWriter, QueryRunner } from './_generated/services';
+import membershipsTable from './_generated/tables/memberships';
 import {
   handleInvitationDeliveryComplete,
   invitationDeliveryWorkflow,
@@ -38,239 +38,224 @@ const externalRetry = {
 // Public: any signed-in Usuario
 // -*******************************************************************************-
 
-const myAccessImpl = FunctionImpl.make(
-  databaseSchema,
-  membershipsSpec,
-  'myAccess',
-  () =>
-    Effect.gen(function* () {
-      const identity = yield* Authentication.CurrentUserIdentity;
+const myAccessImpl = FunctionImpl.make(membershipsSpec, 'myAccess', () =>
+  Effect.gen(function* () {
+    const identity = yield* Authentication.CurrentUserIdentity;
 
-      const user = yield* Users.getOneByIdentityTokenIdentifier(
-        identity.tokenIdentifier
-      ).pipe(Users.isActiveOrNull);
+    const user = yield* Users.getOneByIdentityTokenIdentifier(
+      identity.tokenIdentifier
+    ).pipe(Users.isActiveOrNull);
 
-      if (Predicate.isNull(user)) return null;
+    if (Predicate.isNull(user)) return null;
 
-      // Only a verified owner of the email may learn an Invitación exists.
-      const [active, pending] = yield* Effect.all(
-        [
-          Memberships.listActiveByUser(user._id),
-          user.emailVerified
-            ? Memberships.listPendingByEmail(user.email)
-            : Effect.succeed([]),
-        ],
-        { concurrency: 'unbounded' }
+    // Only a verified owner of the email may learn an Invitación exists.
+    const [active, pending] = yield* Effect.all(
+      [
+        Memberships.listActiveByUser(user._id),
+        user.emailVerified
+          ? Memberships.listPendingByEmail(user.email)
+          : Effect.succeed([]),
+      ],
+      { concurrency: 'unbounded' }
+    );
+
+    const memberships = [...active, ...pending];
+    const unitIds = [
+      ...new Set(memberships.map(({ residentialUnitId }) => residentialUnitId)),
+    ];
+    const apartmentIds = [
+      ...new Set(
+        memberships
+          .map(({ apartmentId }) => apartmentId)
+          .filter(Predicate.isNotUndefined)
+      ),
+    ];
+
+    const [units, apartments] = yield* Effect.all(
+      [
+        Effect.forEach(unitIds, ResidentialUnits.getOneById, {
+          concurrency: 'unbounded',
+        }),
+        Effect.forEach(apartmentIds, Apartments.getOneById, {
+          concurrency: 'unbounded',
+        }),
+      ],
+      { concurrency: 'unbounded' }
+    );
+
+    const presentUnits = units.filter(Predicate.isNotNull);
+    const toApartmentLabel = (
+      apartmentId: (typeof memberships)[number]['apartmentId']
+    ) => {
+      const apartment = apartments.find(
+        (candidate) => candidate?._id === apartmentId
       );
 
-      const memberships = [...active, ...pending];
-      const unitIds = [
-        ...new Set(
-          memberships.map(({ residentialUnitId }) => residentialUnitId)
-        ),
-      ];
-      const apartmentIds = [
-        ...new Set(
-          memberships
-            .map(({ apartmentId }) => apartmentId)
-            .filter(Predicate.isNotUndefined)
-        ),
-      ];
+      return Predicate.isNullish(apartment)
+        ? null
+        : { grouping: apartment.grouping, number: apartment.number };
+    };
 
-      const [units, apartments] = yield* Effect.all(
-        [
-          Effect.forEach(unitIds, ResidentialUnits.getOneById, {
-            concurrency: 'unbounded',
-          }),
-          Effect.forEach(apartmentIds, Apartments.getOneById, {
-            concurrency: 'unbounded',
-          }),
-        ],
-        { concurrency: 'unbounded' }
-      );
-
-      const presentUnits = units.filter(Predicate.isNotNull);
-      const toApartmentLabel = (
-        apartmentId: (typeof memberships)[number]['apartmentId']
-      ) => {
-        const apartment = apartments.find(
-          (candidate) => candidate?._id === apartmentId
+    return {
+      email: user.email,
+      units: presentUnits
+        .map((residentialUnit) => ({
+          residentialUnit,
+          memberships: active
+            .filter(
+              (membership) =>
+                membership.residentialUnitId === residentialUnit._id
+            )
+            .map((membership) => ({
+              _id: membership._id,
+              role: membership.role,
+              apartment: toApartmentLabel(membership.apartmentId),
+            })),
+        }))
+        .filter((unit) => unit.memberships.length > 0),
+      pendingInvitations: pending.flatMap((membership) => {
+        const residentialUnit = presentUnits.find(
+          (unit) => unit._id === membership.residentialUnitId
         );
 
-        return Predicate.isNullish(apartment)
-          ? null
-          : { grouping: apartment.grouping, number: apartment.number };
-      };
-
-      return {
-        email: user.email,
-        units: presentUnits
-          .map((residentialUnit) => ({
-            residentialUnit,
-            memberships: active
-              .filter(
-                (membership) =>
-                  membership.residentialUnitId === residentialUnit._id
-              )
-              .map((membership) => ({
+        return Predicate.isUndefined(residentialUnit)
+          ? []
+          : [
+              {
                 _id: membership._id,
                 role: membership.role,
                 apartment: toApartmentLabel(membership.apartmentId),
-              })),
-          }))
-          .filter((unit) => unit.memberships.length > 0),
-        pendingInvitations: pending.flatMap((membership) => {
-          const residentialUnit = presentUnits.find(
-            (unit) => unit._id === membership.residentialUnitId
-          );
-
-          return Predicate.isUndefined(residentialUnit)
-            ? []
-            : [
-                {
-                  _id: membership._id,
-                  role: membership.role,
-                  apartment: toApartmentLabel(membership.apartmentId),
-                  residentialUnit: {
-                    name: residentialUnit.name,
-                    groupingWord: residentialUnit.groupingWord,
-                  },
-                  invitationExpiresAt: membership.invitationExpiresAt,
+                residentialUnit: {
+                  name: residentialUnit.name,
+                  groupingWord: residentialUnit.groupingWord,
                 },
-              ];
-        }),
-      };
-    })
+                invitationExpiresAt: membership.invitationExpiresAt,
+              },
+            ];
+      }),
+    };
+  })
 );
 
-const acceptImpl = FunctionImpl.make(
-  databaseSchema,
-  membershipsSpec,
-  'accept',
-  (args) =>
-    Effect.gen(function* () {
-      const identity = yield* Authentication.CurrentUserIdentity;
-      const writer = yield* DatabaseWriter;
+const acceptImpl = FunctionImpl.make(membershipsSpec, 'accept', (args) =>
+  Effect.gen(function* () {
+    const identity = yield* Authentication.CurrentUserIdentity;
+    const writer = yield* DatabaseWriter;
 
-      const [user, membership] = yield* Effect.all(
-        [
-          Users.getOneByIdentityTokenIdentifier(identity.tokenIdentifier).pipe(
-            Users.isActiveOrNull
-          ),
-          Memberships.getOneById(args.membershipId),
-        ],
-        { concurrency: 'unbounded' }
+    const [user, membership] = yield* Effect.all(
+      [
+        Users.getOneByIdentityTokenIdentifier(identity.tokenIdentifier).pipe(
+          Users.isActiveOrNull
+        ),
+        Memberships.getOneById(args.membershipId),
+      ],
+      { concurrency: 'unbounded' }
+    );
+
+    // The session's email must be the invited one; anything else looks absent.
+    const canAnswer =
+      Predicate.isNotNull(user) &&
+      Predicate.isNotNull(membership) &&
+      membership.status === 'pending' &&
+      membership.email === user.email;
+
+    if (!canAnswer) return yield* new Memberships.InvitationNotFoundError();
+
+    if (!user.emailVerified)
+      return yield* new Memberships.EmailNotVerifiedError();
+
+    const now = yield* Clock.currentTimeMillis;
+
+    if (Memberships.isInvitationExpired(membership, now))
+      return yield* new Memberships.InvitationExpiredError();
+
+    yield* writer
+      .table(membershipsTable)
+      .patch(membership._id, {
+        status: 'active',
+        userId: user._id,
+        acceptedAt: now,
+        externalInvitationId: undefined,
+      })
+      .pipe(
+        Effect.catchTag(
+          ['GetByIdFailure', 'DocumentDecodeError', 'DocumentEncodeError'],
+          Effect.die
+        )
       );
 
-      // The session's email must be the invited one; anything else looks absent.
-      const canAnswer =
-        Predicate.isNotNull(user) &&
-        Predicate.isNotNull(membership) &&
-        membership.status === 'pending' &&
-        membership.email === user.email;
+    yield* Memberships.scheduleUnitAccessSync({
+      userId: user._id,
+      residentialUnitId: membership.residentialUnitId,
+      releasedExternalInvitationId: membership.externalInvitationId,
+    });
 
-      if (!canAnswer) return yield* new Memberships.InvitationNotFoundError();
-
-      if (!user.emailVerified)
-        return yield* new Memberships.EmailNotVerifiedError();
-
-      const now = yield* Clock.currentTimeMillis;
-
-      if (Memberships.isInvitationExpired(membership, now))
-        return yield* new Memberships.InvitationExpiredError();
-
-      yield* writer
-        .table('memberships')
-        .patch(membership._id, {
-          status: 'active',
-          userId: user._id,
-          acceptedAt: now,
-          externalInvitationId: undefined,
-        })
-        .pipe(
-          Effect.catchTag(
-            ['GetByIdFailure', 'DocumentDecodeError', 'DocumentEncodeError'],
-            Effect.die
-          )
-        );
-
-      yield* Memberships.scheduleUnitAccessSync({
-        userId: user._id,
-        residentialUnitId: membership.residentialUnitId,
-        releasedExternalInvitationId: membership.externalInvitationId,
-      });
-
-      return null;
-    })
+    return null;
+  })
 );
 
-const rejectImpl = FunctionImpl.make(
-  databaseSchema,
-  membershipsSpec,
-  'reject',
-  (args) =>
-    Effect.gen(function* () {
-      const identity = yield* Authentication.CurrentUserIdentity;
-      const writer = yield* DatabaseWriter;
+const rejectImpl = FunctionImpl.make(membershipsSpec, 'reject', (args) =>
+  Effect.gen(function* () {
+    const identity = yield* Authentication.CurrentUserIdentity;
+    const writer = yield* DatabaseWriter;
 
-      const [user, membership] = yield* Effect.all(
-        [
-          Users.getOneByIdentityTokenIdentifier(identity.tokenIdentifier).pipe(
-            Users.isActiveOrNull
-          ),
-          Memberships.getOneById(args.membershipId),
-        ],
-        { concurrency: 'unbounded' }
+    const [user, membership] = yield* Effect.all(
+      [
+        Users.getOneByIdentityTokenIdentifier(identity.tokenIdentifier).pipe(
+          Users.isActiveOrNull
+        ),
+        Memberships.getOneById(args.membershipId),
+      ],
+      { concurrency: 'unbounded' }
+    );
+
+    // Only a verified owner of the invited email may turn it down.
+    const canAnswer =
+      Predicate.isNotNull(user) &&
+      Predicate.isNotNull(membership) &&
+      membership.status === 'pending' &&
+      membership.email === user.email &&
+      user.emailVerified;
+
+    if (!canAnswer) return yield* new Memberships.InvitationNotFoundError();
+
+    yield* writer
+      .table(membershipsTable)
+      .patch(membership._id, {
+        status: 'rejected',
+        rejectedAt: yield* Clock.currentTimeMillis,
+        externalInvitationId: undefined,
+      })
+      .pipe(
+        Effect.catchTag(
+          ['GetByIdFailure', 'DocumentDecodeError', 'DocumentEncodeError'],
+          Effect.die
+        )
       );
 
-      // Only a verified owner of the invited email may turn it down.
-      const canAnswer =
-        Predicate.isNotNull(user) &&
-        Predicate.isNotNull(membership) &&
-        membership.status === 'pending' &&
-        membership.email === user.email &&
-        user.emailVerified;
+    yield* Memberships.scheduleUnitAccessSync({
+      userId: user._id,
+      residentialUnitId: membership.residentialUnitId,
+      releasedExternalInvitationId: membership.externalInvitationId,
+    });
 
-      if (!canAnswer) return yield* new Memberships.InvitationNotFoundError();
-
-      yield* writer
-        .table('memberships')
-        .patch(membership._id, {
-          status: 'rejected',
-          rejectedAt: yield* Clock.currentTimeMillis,
-          externalInvitationId: undefined,
-        })
-        .pipe(
-          Effect.catchTag(
-            ['GetByIdFailure', 'DocumentDecodeError', 'DocumentEncodeError'],
-            Effect.die
-          )
-        );
-
-      yield* Memberships.scheduleUnitAccessSync({
-        userId: user._id,
-        residentialUnitId: membership.residentialUnitId,
-        releasedExternalInvitationId: membership.externalInvitationId,
-      });
-
-      return null;
-    })
+    return null;
+  })
 );
 
 const ensureUnitAccessImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'ensureUnitAccess',
   (args) =>
     Effect.gen(function* () {
       const auth = yield* Auth;
-      const queryRunner = yield* QueryRunner;
+      const { runQuery } = yield* QueryRunner;
 
       const identity = yield* auth.getUserIdentity.pipe(
         Effect.mapError(() => new Authentication.NoUserIdentityFoundError())
       );
 
-      const user = yield* queryRunner(
+      const user = yield* runQuery(
         refs.internal.users.getOneByIdentityTokenIdentifier,
         { identityTokenIdentifier: identity.tokenIdentifier }
       ).pipe(Effect.catchTag('SchemaError', Effect.die));
@@ -278,7 +263,7 @@ const ensureUnitAccessImpl = FunctionImpl.make(
       if (Predicate.isNull(user))
         return yield* new Memberships.MembershipRequiredError();
 
-      const target = yield* queryRunner(
+      const target = yield* runQuery(
         refs.internal.memberships.getUnitAccessTarget,
         { userId: user._id, residentialUnitId: args.residentialUnitId }
       ).pipe(Effect.catchTag('SchemaError', Effect.die));
@@ -303,75 +288,65 @@ const ensureUnitAccessImpl = FunctionImpl.make(
 // Public: the Administrador of the active Unidad residencial
 // -*******************************************************************************-
 
-const listImpl = FunctionImpl.make(
-  databaseSchema,
-  membershipsSpec,
-  'list',
-  () =>
-    Effect.gen(function* () {
-      const { residentialUnit } =
-        yield* Memberships.requireRole('administrator');
+const listImpl = FunctionImpl.make(membershipsSpec, 'list', () =>
+  Effect.gen(function* () {
+    const { residentialUnit } = yield* Memberships.requireRole('administrator');
 
-      const [memberships, apartments] = yield* Effect.all(
-        [
-          Memberships.listByUnit(residentialUnit._id),
-          Apartments.listByUnit(residentialUnit._id),
-        ],
-        { concurrency: 'unbounded' }
-      );
-      const apartmentsById = new Map(
-        apartments.map((apartment) => [apartment._id, apartment] as const)
-      );
+    const [memberships, apartments] = yield* Effect.all(
+      [
+        Memberships.listByUnit(residentialUnit._id),
+        Apartments.listByUnit(residentialUnit._id),
+      ],
+      { concurrency: 'unbounded' }
+    );
+    const apartmentsById = new Map(
+      apartments.map((apartment) => [apartment._id, apartment] as const)
+    );
 
-      return memberships.map((membership) => {
-        const apartment = Predicate.isUndefined(membership.apartmentId)
-          ? undefined
-          : apartmentsById.get(membership.apartmentId);
+    return memberships.map((membership) => {
+      const apartment = Predicate.isUndefined(membership.apartmentId)
+        ? undefined
+        : apartmentsById.get(membership.apartmentId);
 
-        return {
-          _id: membership._id,
-          role: membership.role,
-          occupancyType: membership.occupancyType,
-          name: membership.name,
-          email: membership.email,
-          status: membership.status,
-          invitedAt: membership.invitedAt,
-          invitationExpiresAt: membership.invitationExpiresAt,
-          invitationDelivery: membership.invitationDelivery,
-          acceptedAt: membership.acceptedAt,
-          revokedAt: membership.revokedAt,
-          apartment: Predicate.isUndefined(apartment)
-            ? null
-            : { grouping: apartment.grouping, number: apartment.number },
-        };
-      });
-    })
+      return {
+        _id: membership._id,
+        role: membership.role,
+        occupancyType: membership.occupancyType,
+        name: membership.name,
+        email: membership.email,
+        status: membership.status,
+        invitedAt: membership.invitedAt,
+        invitationExpiresAt: membership.invitationExpiresAt,
+        invitationDelivery: membership.invitationDelivery,
+        acceptedAt: membership.acceptedAt,
+        revokedAt: membership.revokedAt,
+        apartment: Predicate.isUndefined(apartment)
+          ? null
+          : { grouping: apartment.grouping, number: apartment.number },
+      };
+    });
+  })
 );
 
 const initialDelivery = Predicate.isUndefined(env.RESEND_FROM_EMAIL)
   ? 'skipped'
   : 'sending';
 
-const inviteImpl = FunctionImpl.make(
-  databaseSchema,
-  membershipsSpec,
-  'invite',
-  (args) =>
-    Effect.gen(function* () {
-      const { residentialUnit, membership } =
-        yield* Memberships.requireRole('administrator');
+const inviteImpl = FunctionImpl.make(membershipsSpec, 'invite', (args) =>
+  Effect.gen(function* () {
+    const { residentialUnit, membership } =
+      yield* Memberships.requireRole('administrator');
 
-      return yield* Memberships.inviteMembership({
-        residentialUnitId: residentialUnit._id,
-        dto: args,
-        initialDelivery,
-        invitedByMembershipId: membership._id,
-      });
-    })
+    return yield* Memberships.inviteMembership({
+      residentialUnitId: residentialUnit._id,
+      dto: args,
+      initialDelivery,
+      invitedByMembershipId: membership._id,
+    });
+  })
 );
 
 const resendInvitationImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'resendInvitation',
   (args) =>
@@ -397,7 +372,7 @@ const resendInvitationImpl = FunctionImpl.make(
         : target.invitationExpiresAt;
 
       yield* writer
-        .table('memberships')
+        .table(membershipsTable)
         .patch(target._id, {
           invitationExpiresAt,
           invitationDelivery: initialDelivery,
@@ -417,7 +392,6 @@ const resendInvitationImpl = FunctionImpl.make(
 );
 
 const withdrawInvitationImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'withdrawInvitation',
   (args) =>
@@ -436,7 +410,7 @@ const withdrawInvitationImpl = FunctionImpl.make(
         return yield* new Memberships.MembershipNotFoundError();
 
       yield* writer
-        .table('memberships')
+        .table(membershipsTable)
         .patch(target._id, {
           status: 'withdrawn',
           withdrawnAt: yield* Clock.currentTimeMillis,
@@ -471,37 +445,32 @@ const withdrawInvitationImpl = FunctionImpl.make(
     })
 );
 
-const revokeImpl = FunctionImpl.make(
-  databaseSchema,
-  membershipsSpec,
-  'revoke',
-  (args) =>
-    Effect.gen(function* () {
-      const { residentialUnit, membership } =
-        yield* Memberships.requireRole('administrator');
+const revokeImpl = FunctionImpl.make(membershipsSpec, 'revoke', (args) =>
+  Effect.gen(function* () {
+    const { residentialUnit, membership } =
+      yield* Memberships.requireRole('administrator');
 
-      const target = yield* Memberships.getOneInUnit(
-        args.membershipId,
-        residentialUnit._id
-      );
+    const target = yield* Memberships.getOneInUnit(
+      args.membershipId,
+      residentialUnit._id
+    );
 
-      if (target.status !== 'active')
-        return yield* new Memberships.MembershipNotFoundError();
+    if (target.status !== 'active')
+      return yield* new Memberships.MembershipNotFoundError();
 
-      if (target._id === membership._id)
-        return yield* new Memberships.CannotRevokeOwnMembershipError();
+    if (target._id === membership._id)
+      return yield* new Memberships.CannotRevokeOwnMembershipError();
 
-      yield* Memberships.revokeMembership({
-        membership: target,
-        revokedByMembershipId: membership._id,
-      });
+    yield* Memberships.revokeMembership({
+      membership: target,
+      revokedByMembershipId: membership._id,
+    });
 
-      return null;
-    })
+    return null;
+  })
 );
 
 const updateOccupancyTypeImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'updateOccupancyType',
   (args) =>
@@ -524,7 +493,7 @@ const updateOccupancyTypeImpl = FunctionImpl.make(
         return yield* new Memberships.MembershipNotFoundError();
 
       yield* writer
-        .table('memberships')
+        .table(membershipsTable)
         .patch(target._id, { occupancyType: args.occupancyType })
         .pipe(
           Effect.catchTag(
@@ -542,21 +511,19 @@ const updateOccupancyTypeImpl = FunctionImpl.make(
 // -*******************************************************************************-
 
 const getUnitAccessTargetImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'getUnitAccessTarget',
   (args) => Memberships.loadUnitAccessTarget(args)
 );
 
 const syncUnitAccessImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'syncUnitAccess',
   (args) =>
     Effect.gen(function* () {
-      const queryRunner = yield* QueryRunner;
+      const { runQuery } = yield* QueryRunner;
 
-      const target = yield* queryRunner(
+      const target = yield* runQuery(
         refs.internal.memberships.getUnitAccessTarget,
         { userId: args.userId, residentialUnitId: args.residentialUnitId }
       ).pipe(Effect.catchTag('SchemaError', Effect.die));
@@ -582,7 +549,6 @@ const syncUnitAccessImpl = FunctionImpl.make(
 );
 
 const handleExternalMembershipChangeImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'handleExternalMembershipChange',
   (args) =>
@@ -632,7 +598,6 @@ const handleExternalMembershipChangeImpl = FunctionImpl.make(
 // -*******************************************************************************-
 
 const getInvitationDeliveryTargetImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'getInvitationDeliveryTarget',
   (args) =>
@@ -658,14 +623,13 @@ const getInvitationDeliveryTargetImpl = FunctionImpl.make(
 );
 
 const prepareExternalInvitationImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'prepareExternalInvitation',
   (args) =>
     Effect.gen(function* () {
-      const queryRunner = yield* QueryRunner;
+      const { runQuery } = yield* QueryRunner;
 
-      const target = yield* queryRunner(
+      const target = yield* runQuery(
         refs.internal.memberships.getInvitationDeliveryTarget,
         { membershipId: args.membershipId }
       ).pipe(Effect.catchTag('SchemaError', Effect.die));
@@ -717,7 +681,6 @@ const prepareExternalInvitationImpl = FunctionImpl.make(
 );
 
 const recordExternalInvitationImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'recordExternalInvitation',
   (args) =>
@@ -742,7 +705,7 @@ const recordExternalInvitationImpl = FunctionImpl.make(
       if (Predicate.isNull(residentialUnit)) return null;
 
       yield* writer
-        .table('memberships')
+        .table(membershipsTable)
         .patch(membership._id, {
           externalInvitationId: args.externalInvitation?.externalInvitationId,
         })
@@ -779,7 +742,6 @@ const recordExternalInvitationImpl = FunctionImpl.make(
 );
 
 const terminalizeInvitationDeliveryImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'terminalizeInvitationDelivery',
   (args) =>
@@ -793,7 +755,7 @@ const terminalizeInvitationDeliveryImpl = FunctionImpl.make(
       if (!isPending) return null;
 
       yield* writer
-        .table('memberships')
+        .table(membershipsTable)
         .patch(membership._id, { invitationDelivery: args.outcome })
         .pipe(
           Effect.catchTag(
@@ -807,7 +769,6 @@ const terminalizeInvitationDeliveryImpl = FunctionImpl.make(
 );
 
 const releaseExternalInvitationImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'releaseExternalInvitation',
   (args) =>
@@ -829,7 +790,6 @@ const releaseExternalInvitationImpl = FunctionImpl.make(
 );
 
 const detachExternalInvitationImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'detachExternalInvitation',
   (args) =>
@@ -842,7 +802,7 @@ const detachExternalInvitationImpl = FunctionImpl.make(
       if (Predicate.isNull(membership)) return null;
 
       yield* writer
-        .table('memberships')
+        .table(membershipsTable)
         .patch(membership._id, { externalInvitationId: undefined })
         .pipe(
           Effect.catchTag(
@@ -856,28 +816,24 @@ const detachExternalInvitationImpl = FunctionImpl.make(
 );
 
 const invitationDeliveryWorkflowImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'invitationDeliveryWorkflow',
   invitationDeliveryWorkflow
 );
 
 const startInvitationDeliveryImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'startInvitationDelivery',
   startInvitationDelivery
 );
 
 const handleInvitationDeliveryCompleteImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'handleInvitationDeliveryComplete',
   handleInvitationDeliveryComplete
 );
 
 const sendInvitationEmailImpl = FunctionImpl.make(
-  databaseSchema,
   membershipsSpec,
   'sendInvitationEmail',
   sendInvitationEmail
@@ -887,7 +843,7 @@ const sendInvitationEmailImpl = FunctionImpl.make(
 // API
 // -*******************************************************************************-
 
-export default GroupImpl.make(databaseSchema, membershipsSpec)
+export default GroupImpl.make(membershipsSpec)
   .pipe(
     Layer.provide(myAccessImpl),
     Layer.provide(acceptImpl),

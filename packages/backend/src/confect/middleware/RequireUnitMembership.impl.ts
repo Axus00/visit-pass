@@ -1,8 +1,7 @@
-import { MiddlewareImpl } from '@confect/server';
 import * as Effect from 'effect/Effect';
 import * as Predicate from 'effect/Predicate';
 
-import databaseSchema from '../_generated/schema';
+import { MiddlewareImpl } from '../_generated/server';
 import { Auth } from '../_generated/services';
 import * as Authentication from '../modules/authentication';
 import * as Memberships from '../modules/memberships';
@@ -11,7 +10,6 @@ import * as Users from '../modules/users';
 import RequireUnitMembership from './RequireUnitMembership.spec';
 
 export default MiddlewareImpl.provides(
-  databaseSchema,
   RequireUnitMembership,
   Memberships.CurrentUnitMembership,
   Effect.gen(function* () {

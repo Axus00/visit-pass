@@ -1,5 +1,24 @@
-import { RegisteredConvexFunction, RegisteredFunctions } from "@confect/server";
-import databaseSchema from "../schema";
-import users from "../../users.impl";
+import { ConvexFunctionDefinitions, RegisteredConvexFunction, type RegisteredFunctions } from "@confect/server";
+import tableNames from "../tableNames";
+import groupLayer from "../../users.impl";
 
-export default RegisteredFunctions.buildForGroup<typeof import("../../users.spec")["default"]>(databaseSchema, users, RegisteredConvexFunction.make);
+const forward = <Ctx, Args, Returns>(handler: (ctx: Ctx, args: Args) => Promise<Returns>) => (ctx: Ctx, args: Args) => handler(ctx, args);
+
+const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../../users.spec")["default"]>(tableNames, groupLayer);
+
+/**
+ * Registration tree consumed by the generated Convex entry point. Implement
+ * handlers with `FunctionImpl.make` from `confect/_generated/server`. To invoke
+ * a function, pass a leaf from `confect/_generated/refs` to a client or runner
+ * rather than importing this tree.
+ *
+ * @internal
+ */
+export default {
+["me"]: RegisteredConvexFunction.register({ ...definitions["me"], handler: forward(definitions["me"].handler) }),
+["getOneByIdentityTokenIdentifier"]: RegisteredConvexFunction.register({ ...definitions["getOneByIdentityTokenIdentifier"], handler: forward(definitions["getOneByIdentityTokenIdentifier"].handler) }),
+["getOneByExternalId"]: RegisteredConvexFunction.register({ ...definitions["getOneByExternalId"], handler: forward(definitions["getOneByExternalId"].handler) }),
+["upsertFromWorkOS"]: RegisteredConvexFunction.register({ ...definitions["upsertFromWorkOS"], handler: forward(definitions["upsertFromWorkOS"].handler) }),
+["softDeleteByExternalId"]: RegisteredConvexFunction.register({ ...definitions["softDeleteByExternalId"], handler: forward(definitions["softDeleteByExternalId"].handler) }),
+["notifyInvalidWorkOSUserSchema"]: RegisteredConvexFunction.register({ ...definitions["notifyInvalidWorkOSUserSchema"], handler: forward(definitions["notifyInvalidWorkOSUserSchema"].handler) }),
+} as RegisteredFunctions.FromGroupSpec<typeof import("../../users.spec")["default"]>;

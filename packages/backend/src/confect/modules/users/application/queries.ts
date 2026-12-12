@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect';
 import type { Id } from '#convex/_generated/dataModel';
 
 import { DatabaseReader } from '../../../_generated/services';
+import usersTable from '../../../_generated/tables/users';
 import * as CommonEmailAddressesDomain from '../../commonEmailAddresses/domain';
 
 // -*******************************************************************************-
@@ -15,7 +16,7 @@ export const getOneById = Effect.fn('Users.getOneById')(function* (
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('users')
+    .table(usersTable)
     .get(id)
     .pipe(
       Effect.catchTags({
@@ -31,7 +32,7 @@ export const getOneByIdentityTokenIdentifier = Effect.fn(
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('users')
+    .table(usersTable)
     .get('by_identityTokenIdentifier', identityTokenIdentifier)
     .pipe(
       Effect.catchTags({
@@ -46,7 +47,7 @@ export const getOneByExternalId = Effect.fn('Users.getOneByExternalId')(
     const reader = yield* DatabaseReader;
 
     return yield* reader
-      .table('users')
+      .table(usersTable)
       .get('by_externalId', externalId)
       .pipe(
         Effect.catchTags({
@@ -63,7 +64,7 @@ export const getOneByEmail = Effect.fn('Users.getOneByEmail')(function* (
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('users')
+    .table(usersTable)
     .get('by_email', CommonEmailAddressesDomain.normalizeEmailAddress(email))
     .pipe(
       Effect.catchTags({

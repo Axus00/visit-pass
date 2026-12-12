@@ -8,6 +8,7 @@ import type { ExampleWorkflowRunsDoc } from './_generated/docs';
 import { Id as IdSchema } from './_generated/id';
 import refs from './_generated/refs';
 import { DatabaseWriter } from './_generated/services';
+import exampleWorkflowRunsTable from './_generated/tables/exampleWorkflowRuns';
 import * as Authentication from './modules/authentication';
 import * as ExampleWorkflows from './modules/exampleWorkflows';
 import * as TestConfect from './test.setup';
@@ -24,7 +25,7 @@ const seedInProgressRun = Effect.fn('seedInProgressRun')(function* (
 ) {
   const writer = yield* DatabaseWriter;
 
-  return yield* writer.table('exampleWorkflowRuns').insert({
+  return yield* writer.table(exampleWorkflowRunsTable).insert({
     requestedBy: args.requestedBy ?? identity.tokenIdentifier,
     input: args.input ?? 'World',
     status: 'inProgress',

@@ -4,6 +4,7 @@ import * as Predicate from 'effect/Predicate';
 import type { Id } from '#convex/_generated/dataModel';
 
 import { DatabaseReader } from '../../../_generated/services';
+import apartmentsTable from '../../../_generated/tables/apartments';
 import * as Domain from '../domain';
 
 // -*******************************************************************************-
@@ -16,7 +17,7 @@ export const getOneById = Effect.fn('Apartments.getOneById')(function* (
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('apartments')
+    .table(apartmentsTable)
     .get(id)
     .pipe(
       Effect.catchTags({
@@ -48,7 +49,7 @@ export const listByUnit = Effect.fn('Apartments.listByUnit')(function* (
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('apartments')
+    .table(apartmentsTable)
     .index('by_residentialUnitId_and_grouping_and_number', (q) =>
       q.eq('residentialUnitId', residentialUnitId)
     )
@@ -63,7 +64,7 @@ export const getOneByLabel = Effect.fn('Apartments.getOneByLabel')(function* (
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('apartments')
+    .table(apartmentsTable)
     .get(
       'by_residentialUnitId_and_grouping_and_number',
       residentialUnitId,

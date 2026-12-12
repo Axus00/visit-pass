@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect';
 import type { Id } from '#convex/_generated/dataModel';
 
 import { DatabaseReader } from '../../../_generated/services';
+import exampleWorkflowRunsTable from '../../../_generated/tables/exampleWorkflowRuns';
 
 // -*******************************************************************************-
 // API
@@ -14,7 +15,7 @@ export const getOneRunByIdOrDie = Effect.fn(
   const reader = yield* DatabaseReader;
 
   return yield* reader
-    .table('exampleWorkflowRuns')
+    .table(exampleWorkflowRunsTable)
     .get(runId)
     .pipe(
       Effect.catchTags({

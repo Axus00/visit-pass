@@ -12,6 +12,8 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./effect": "./src/effect/index.ts",
+    "./effect/styles": "./src/effect/styles.css",
     "./styles": "./src/index.css"
   },
   "imports": {
@@ -34,6 +36,8 @@
     "@base-ui/utils": "^0.3.0 || ^0.4.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.0",
+    "effect": "~4.2.1",
+    "lucide": "1.14.0",
     "lucide-react": "^1.14.0",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
@@ -43,6 +47,7 @@
     "@babel/core": "7.29.6",
     "@base-ui/react": "catalog:frontend",
     "@base-ui/utils": "catalog:frontend",
+    "@effect/vitest": "catalog:",
     "@fontsource-variable/nunito-sans": "catalog:frontend",
     "@fontsource-variable/roboto": "catalog:frontend",
     "@rolldown/plugin-babel": "0.2.3",
@@ -57,7 +62,9 @@
     "babel-plugin-react-compiler": "catalog:frontend",
     "class-variance-authority": "catalog:frontend",
     "clsx": "catalog:frontend",
+    "effect": "catalog:",
     "jsdom": "catalog:frontend",
+    "lucide": "1.14.0",
     "lucide-react": "catalog:frontend",
     "react": "catalog:frontend",
     "react-dom": "catalog:frontend",
