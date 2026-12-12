@@ -1,5 +1,11 @@
-import { Schema } from 'effect';
+import { Effect, Schema } from 'effect';
 import { Command, Route, Router } from 'effect/ui';
+
+import {
+  PrototypeVariant,
+  Scenario,
+  Screen,
+} from '#pages/sandbox/prototype-plataforma/model';
 
 /**
  * Every URL the app answers. `/signin`, `/signup`, `/callback`, `/signout` and
@@ -24,6 +30,21 @@ export const AppRoute = Route.union({
   AppSettings: Route.make('/app/ajustes'),
   Profile: Route.make('/app/perfil'),
   SandboxDefaultError: Route.make('/sandbox/default-error'),
+  /** PROTOTYPE (#47): the Superadmin's `/plataforma` variants. */
+  SandboxPrototypePlataforma: Route.make('/sandbox/prototype-plataforma', {
+    search: {
+      variant: PrototypeVariant.pipe(
+        Schema.withDecodingDefaultKey(Effect.succeed('A' as const))
+      ),
+      escenario: Scenario.pipe(
+        Schema.withDecodingDefaultKey(Effect.succeed('preparacion' as const))
+      ),
+      pantalla: Screen.pipe(
+        Schema.withDecodingDefaultKey(Effect.succeed('plataforma' as const))
+      ),
+      unidad: Schema.optional(Schema.String),
+    },
+  }),
   NotFound: Route.make('/*'),
 });
 export type AppRoute = typeof AppRoute.Type;
@@ -45,6 +66,7 @@ export const PublicRoute = AppRoute.subset([
   'Callback',
   'SignOutCallback',
   'SandboxDefaultError',
+  'SandboxPrototypePlataforma',
   'NotFound',
 ]);
 

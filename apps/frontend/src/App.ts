@@ -26,6 +26,7 @@ import { MembershipsFeaturesLive } from '#memberships/index';
 import { LandingPage } from '#pages/LandingPage';
 import { ProfilePage } from '#pages/app/perfil/ProfilePage';
 import { CallbackPage } from '#pages/callback/CallbackPage';
+import { PlataformaPrototypePage } from '#pages/sandbox/prototype-plataforma/PlataformaPrototypePage';
 import { SignInPage } from '#pages/signin/SignInPage';
 import { SignOutCallbackPage } from '#pages/signout-callback/SignOutCallbackPage';
 import { SignOutPage } from '#pages/signout/SignOutPage';
@@ -65,8 +66,13 @@ const AppModel = Schema.Struct({
   routeAttempt: Schema.Finite,
 });
 
+/** `/sandbox` pages exist in development builds only. */
+const isSandboxRoute = (route: AppRoute) =>
+  route._tag === 'SandboxDefaultError' ||
+  route._tag === 'SandboxPrototypePlataforma';
+
 const redirectOf = (route: AppRoute, session: SessionState) => {
-  const isHiddenSandbox = !env.DEV && route._tag === 'SandboxDefaultError';
+  const isHiddenSandbox = !env.DEV && isSandboxRoute(route);
   if (isHiddenSandbox)
     return [AppNavigation.Landing.replace().pipe(Command.asNoop)];
 
@@ -157,7 +163,7 @@ export const AppNoDeps = Html.component({
             ProfilePage(h, { key, fallback, props: { organizationId, user } }),
         });
       }
-      const isHiddenSandbox = !env.DEV && route._tag === 'SandboxDefaultError';
+      const isHiddenSandbox = !env.DEV && isSandboxRoute(route);
       if (isHiddenSandbox) return spinner(h);
       return PublicRoute.match(route, {
         Landing: () =>
@@ -171,6 +177,11 @@ export const AppNoDeps = Html.component({
           RouteErrorScreen(h, {
             onRetry: AppMessage.ClickedRetryRoute(),
             debugMessage: 'Something went wrong',
+          }),
+        SandboxPrototypePlataforma: (prototype) =>
+          PlataformaPrototypePage(h, {
+            key: 'prototype-plataforma',
+            props: { route: prototype, mobile: model.mobile },
           }),
         NotFound: () => NotFoundScreen(h),
       });
