@@ -28,9 +28,10 @@ import {
 
 import * as CommonUI from '#modules/common-ui';
 import * as Forms from '#modules/forms';
-import * as VisitPass from '#modules/visit-pass';
 
+import { initialsOf } from './formatting.utils';
 import { InviteMembershipDialog } from './invite-membership-dialog.components';
+import { EmptyState, InitialsAvatar, PageHeader } from './page.components';
 import {
   type GroupingWord,
   type MembershipId,
@@ -151,7 +152,7 @@ export function MembershipsPanel({
 
     if (filtered.length === 0)
       return (
-        <VisitPass.EmptyState
+        <EmptyState
           icon={Users}
           title="No hay Membresías con estos filtros"
           description="Cambia el Rol o el estado para ver otras Membresías."
@@ -189,7 +190,7 @@ export function MembershipsPanel({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <VisitPass.PageHeader
+      <PageHeader
         eyebrow="Personas"
         title="Membresías"
         description="Residentes, Porteros y Administradores de la unidad. La Membresía se activa cuando la persona acepta la Invitación."
@@ -377,9 +378,7 @@ function MembershipListItem({
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <VisitPass.InitialsAvatar
-          initials={VisitPass.initialsOf(membership.name)}
-        />
+        <InitialsAvatar initials={initialsOf(membership.name)} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="truncate font-medium">

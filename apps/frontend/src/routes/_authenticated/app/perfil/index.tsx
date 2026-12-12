@@ -22,7 +22,6 @@ import {
 import * as Authentication from '#modules/authentication';
 import * as CommonUI from '#modules/common-ui';
 import * as Theme from '#modules/theme';
-import * as VisitPass from '#modules/visit-pass';
 import * as AppRouteFeat from '#routes/_authenticated/app/-feat';
 
 export const Route = createFileRoute('/_authenticated/app/perfil/')({
@@ -97,7 +96,7 @@ function ProfilePage() {
           <ArrowLeft aria-hidden="true" />
           Volver a la app
         </CommonUI.NavLinkButton>
-        <VisitPass.PageHeader title="Mi perfil" />
+        <AppRouteFeat.PageHeader title="Mi perfil" />
 
         <Card>
           <CardContent className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
@@ -108,7 +107,7 @@ function ProfilePage() {
                 referrerPolicy="no-referrer"
               />
               <AvatarFallback className="text-xl">
-                {VisitPass.initialsOf(displayName)}
+                {AppRouteFeat.initialsOf(displayName)}
               </AvatarFallback>
             </Avatar>
             <div className="flex min-w-0 flex-1 flex-col gap-1">

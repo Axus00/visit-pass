@@ -37,9 +37,9 @@ import {
 } from './apartments-panel.components';
 import { BrandMark } from './brand.components';
 import { MembershipsPanel } from './memberships-panel.components';
+import { useEnterUnit } from './unit-access.hooks';
 import {
   type AccessibleUnit,
-  type ResidentialUnitId,
   formatRole,
   formatRoleWithApartment,
 } from './unit-access.models';
@@ -55,19 +55,16 @@ const ADMIN_SECTIONS = [
 export function UnitWorkspace({
   unit,
   units,
-  enteringUnitId,
-  onEnterUnit,
   now,
   children,
 }: {
   unit: AccessibleUnit;
   units: ReadonlyArray<AccessibleUnit>;
-  enteringUnitId: ResidentialUnitId | null;
-  onEnterUnit: (residentialUnitId: ResidentialUnitId) => void;
   now: number;
   children: ReactNode;
 }) {
   const { user } = useAuth();
+  const { enterUnit, enteringUnitId } = useEnterUnit();
   const isDesktop = useMediaQuery('(min-width: 64rem)');
   const [section, setSection] = useState('home');
   const { residentialUnit, memberships } = unit;
@@ -132,7 +129,7 @@ export function UnitWorkspace({
               <DropdownMenuItem
                 key={target._id}
                 disabled={isCurrent}
-                onClick={() => onEnterUnit(target._id)}
+                onClick={() => void enterUnit(target._id)}
               >
                 <Check
                   className={isCurrent ? undefined : 'invisible'}

@@ -46,13 +46,11 @@ export function StatCard({
   label,
   value,
   icon: Icon,
-  hint,
   tone = 'default',
 }: {
   label: string;
   value: ReactNode;
-  icon?: LucideIcon;
-  hint?: ReactNode;
+  icon: LucideIcon;
   tone?: 'default' | 'navy' | 'primary';
 }) {
   return (
@@ -72,32 +70,20 @@ export function StatCard({
         >
           {label}
         </p>
-        {Predicate.isNotUndefined(Icon) ? (
-          <span
-            className={cn(
-              'grid size-9 shrink-0 place-items-center rounded-lg',
-              tone === 'default'
-                ? 'bg-secondary text-primary'
-                : 'bg-white/10 text-current'
-            )}
-          >
-            <Icon className="size-4.5" aria-hidden="true" />
-          </span>
-        ) : null}
+        <span
+          className={cn(
+            'grid size-9 shrink-0 place-items-center rounded-lg',
+            tone === 'default'
+              ? 'bg-secondary text-primary'
+              : 'bg-white/10 text-current'
+          )}
+        >
+          <Icon className="size-4.5" aria-hidden="true" />
+        </span>
       </div>
       <p className="mt-auto text-4xl font-bold tracking-tight tabular-nums">
         {value}
       </p>
-      {Predicate.isNotNullish(hint) ? (
-        <p
-          className={cn(
-            'text-xs',
-            tone === 'default' ? 'text-muted-foreground' : 'opacity-80'
-          )}
-        >
-          {hint}
-        </p>
-      ) : null}
     </Card>
   );
 }

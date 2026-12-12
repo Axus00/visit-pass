@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { QueryResult, useAction, useQuery } from '@confect/react';
+import { QueryResult, useQuery } from '@confect/react';
 import { useAuth } from '@workos-inc/authkit-react';
 import * as Clock from 'effect/Clock';
 import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 import * as Predicate from 'effect/Predicate';
-import * as Result from 'effect/Result';
 import * as Schedule from 'effect/Schedule';
 import {
   Building2,
@@ -20,12 +19,12 @@ import {
 } from 'lucide-react';
 
 import refs from '@repo/backend/refs';
-import { Button, Card, Skeleton, toast } from '@repo/ui';
-
-import * as VisitPass from '#modules/visit-pass';
+import { Button, Card, Skeleton } from '@repo/ui';
 
 import { AccessHub } from './access-hub.components';
+import { EmptyState } from './page.components';
 import { PendingInvitations } from './pending-invitations.components';
+import { useEnterUnit } from './unit-access.hooks';
 import {
   type AccessibleUnit,
   type MyAccess,
@@ -57,7 +56,7 @@ export function UnitAccessScreen() {
     return (
       <AccessHub>
         <div role="alert">
-          <VisitPass.EmptyState
+          <EmptyState
             icon={TriangleAlert}
             title="No pudimos consultar tus accesos"
             description={formatUnitAccessError(access.error)}
@@ -90,40 +89,6 @@ export function UnitAccessScreen() {
     );
 
   return <UnitAccess access={access.value} />;
-}
-
-export function useEnterUnit() {
-  const { switchToOrganization } = useAuth();
-  const ensureUnitAccess = useAction(refs.public.memberships.ensureUnitAccess);
-  const [enteringUnitId, setEnteringUnitId] =
-    useState<ResidentialUnitId | null>(null);
-  /** WorkOS must mirror the local Membresías before the session switches to the unit. */
-  const enterUnit = useCallback(
-    (residentialUnitId: ResidentialUnitId) => {
-      setEnteringUnitId(residentialUnitId);
-
-      return ensureUnitAccess({ residentialUnitId })
-        .then(async (result) => {
-          if (Result.isFailure(result)) {
-            toast.error(formatUnitAccessError(result.failure));
-            return false;
-          }
-
-          await switchToOrganization({ organizationId: result.success });
-          return true;
-        })
-        .catch(() => {
-          toast.error(
-            'No pudimos entrar a la Unidad residencial. Inténtalo de nuevo.'
-          );
-          return false;
-        })
-        .finally(() => setEnteringUnitId(null));
-    },
-    [ensureUnitAccess, switchToOrganization]
-  );
-
-  return { enterUnit, enteringUnitId };
 }
 
 function UnitAccess({ access }: { access: MyAccess }) {
@@ -184,7 +149,7 @@ function UnitAccess({ access }: { access: MyAccess }) {
         }
       >
         {invitations ?? (
-          <VisitPass.EmptyState
+          <EmptyState
             icon={MailQuestion}
             title="Sin Unidades residenciales"
             description="Inicia sesión con el correo con el que te invitaron o pide una Invitación a la administración de tu Unidad residencial."
@@ -213,8 +178,6 @@ function UnitAccess({ access }: { access: MyAccess }) {
       key={activeUnit.residentialUnit._id}
       unit={activeUnit}
       units={access.units}
-      enteringUnitId={enteringUnitId}
-      onEnterUnit={enterUnit}
       now={now}
     >
       {invitations}

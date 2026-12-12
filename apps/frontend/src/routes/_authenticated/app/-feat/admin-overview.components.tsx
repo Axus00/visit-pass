@@ -23,10 +23,15 @@ import {
   Skeleton,
 } from '@repo/ui';
 
-import * as VisitPass from '#modules/visit-pass';
-
 import { ApartmentFormDialog } from './apartment-form-dialog.components';
+import { initialsOf } from './formatting.utils';
 import { InviteMembershipDialog } from './invite-membership-dialog.components';
+import {
+  EmptyState,
+  InitialsAvatar,
+  PageHeader,
+  StatCard,
+} from './page.components';
 import {
   type AccessibleUnit,
   formatApartmentLabel,
@@ -83,7 +88,7 @@ export function AdminOverview({
 
   return (
     <div className="flex flex-col gap-6">
-      <VisitPass.PageHeader
+      <PageHeader
         eyebrow="Panel del Administrador"
         title={name}
         description="Gestiona las Membresías y los Apartamentos de tu Unidad residencial."
@@ -104,24 +109,24 @@ export function AdminOverview({
         aria-label="Resumen de la unidad"
         className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
       >
-        <VisitPass.StatCard
+        <StatCard
           label="Membresías activas"
           value={active.length}
           icon={Users}
           tone="primary"
         />
-        <VisitPass.StatCard
+        <StatCard
           label="Apartamentos"
           value={available.length}
           icon={Building2}
           tone="navy"
         />
-        <VisitPass.StatCard
+        <StatCard
           label="Membresías de Residente"
           value={active.filter((member) => member.role === 'resident').length}
           icon={Home}
         />
-        <VisitPass.StatCard
+        <StatCard
           label="Invitaciones pendientes"
           value={pending.length}
           icon={MailQuestion}
@@ -148,9 +153,7 @@ export function AdminOverview({
                 key={member._id}
                 className="flex items-center gap-3 px-4 py-4 sm:px-6"
               >
-                <VisitPass.InitialsAvatar
-                  initials={VisitPass.initialsOf(member.name)}
-                />
+                <InitialsAvatar initials={initialsOf(member.name)} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{member.name}</p>
                   <p className="text-xs wrap-anywhere text-muted-foreground">
@@ -180,7 +183,7 @@ export function AdminOverview({
             </CardAction>
           </CardHeader>
           {available.length === 0 ? (
-            <VisitPass.EmptyState
+            <EmptyState
               icon={Building2}
               title="Aún no hay Apartamentos"
               className="m-4"

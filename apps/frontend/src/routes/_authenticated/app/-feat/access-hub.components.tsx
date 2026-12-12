@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import { useAuth } from '@workos-inc/authkit-react';
 
 import * as Authentication from '#modules/authentication';
-import * as VisitPass from '#modules/visit-pass';
 
 import { BrandMark } from './brand.components';
+import { PageHeader } from './page.components';
 
 export function AccessHub({
   title = 'Tu acceso',
@@ -29,7 +29,7 @@ export function AccessHub({
         </div>
       </header>
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
-        <VisitPass.PageHeader
+        <PageHeader
           eyebrow="Bienvenido"
           title={title}
           description={description}

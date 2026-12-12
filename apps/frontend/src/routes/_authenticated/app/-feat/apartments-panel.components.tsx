@@ -27,9 +27,9 @@ import {
 
 import * as CommonUI from '#modules/common-ui';
 import * as Forms from '#modules/forms';
-import * as VisitPass from '#modules/visit-pass';
 
 import { ApartmentFormDialog } from './apartment-form-dialog.components';
+import { EmptyState, PageHeader } from './page.components';
 import {
   type Apartment,
   type GroupingWord,
@@ -78,7 +78,7 @@ export function UnitSettingsPanel({
 
   return (
     <>
-      <VisitPass.PageHeader
+      <PageHeader
         eyebrow="Unidad residencial"
         title="Ajustes"
         description="Define cómo se identifican los Apartamentos de la unidad."
@@ -227,14 +227,14 @@ export function ApartmentsPanel({
 
   return (
     <>
-      <VisitPass.PageHeader
+      <PageHeader
         eyebrow="Unidad residencial"
         title="Apartamentos"
         description="Vincula Residentes desde Membresías. Selecciona un Apartamento para editarlo o eliminarlo."
         actions={isEmpty ? null : addButton}
       />
       {isEmpty ? (
-        <VisitPass.EmptyState
+        <EmptyState
           icon={Building2}
           title="Aún no hay Apartamentos"
           description="Agrega el primer Apartamento para poder invitar a sus Residentes."

@@ -11,17 +11,6 @@ const listeners = new Set<() => void>();
 /** The last preference chosen in this tab; outlives a blocked storage write. */
 let sessionPreference: ThemePreference = 'system';
 
-/** The stored preference, or this tab's choice when site data is blocked. */
-function readPreference(): ThemePreference {
-  const stored = Result.getOrNull(
-    Result.try(() => window.localStorage.getItem(STORAGE_KEY))
-  );
-  const isKnown =
-    stored === 'light' || stored === 'dark' || stored === 'system';
-
-  return isKnown ? stored : sessionPreference;
-}
-
 function subscribe(listener: () => void) {
   const media = window.matchMedia(DARK_QUERY);
   const onStorage = (event: StorageEvent) => {
@@ -54,7 +43,15 @@ export function setThemePreference(preference: ThemePreference) {
 
 /** The stored preference and the theme it resolves to right now. */
 export function useTheme() {
-  const preference = useSyncExternalStore(subscribe, readPreference);
+  const preference = useSyncExternalStore(subscribe, (): ThemePreference => {
+    const stored = Result.getOrNull(
+      Result.try(() => window.localStorage.getItem(STORAGE_KEY))
+    );
+    const isKnown =
+      stored === 'light' || stored === 'dark' || stored === 'system';
+
+    return isKnown ? stored : sessionPreference;
+  });
   const resolved = useSyncExternalStore(subscribe, () => resolve(preference));
 
   return { preference, resolved };

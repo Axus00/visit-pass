@@ -208,6 +208,30 @@ describe('UnitAccessScreen', () => {
     });
   });
 
+  it('switches from the active unit to the selected organization', async () => {
+    stubs.signIn({ userId: 'user_a', organizationId: 'org_Altos' });
+    setAccess(stubs, {
+      units: [unit('Altos', ['administrator']), unit('Bosque', ['resident'])],
+    });
+    stubs.action.mockResolvedValue(Result.succeed('org_Bosque'));
+    renderScreen();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cambiar de Unidad residencial' })
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Bosque/ }));
+
+    expect(stubs.action).toHaveBeenCalledExactlyOnceWith(
+      refs.public.memberships.ensureUnitAccess,
+      { residentialUnitId: 'unit_Bosque' }
+    );
+    await waitFor(() => {
+      expect(stubs.switchToOrganization).toHaveBeenCalledExactlyOnceWith({
+        organizationId: 'org_Bosque',
+      });
+    });
+  });
+
   it('shows only the Roles of a member who is not Administrador of the active unit', () => {
     stubs.signIn({ userId: 'user_a', organizationId: 'org_Altos' });
     setAccess(stubs, { units: [unit('Altos', ['resident'])] });
