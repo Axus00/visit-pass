@@ -1,13 +1,7 @@
-import { WebSocketClient } from '@confect/js';
-import * as Effect from 'effect/Effect';
-import * as Layer from 'effect/Layer';
-import * as Predicate from 'effect/Predicate';
-import * as Result from 'effect/Result';
-import * as Schema from 'effect/Schema';
-import { AsyncResult } from 'effect/reactivity';
+import { Layer, Predicate, Schema } from 'effect';
 import { Command, Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import { Tabs, Toaster } from 'effect/ui/kit';
+import { makeTabs } from 'effect/ui/kit';
 
 import { Id } from '@repo/backend/id';
 import refs from '@repo/backend/refs';
@@ -16,48 +10,40 @@ import * as ResidentialUnitsShared from '@repo/backend/shared/residentialUnits';
 import { Button, Card, Icon, Skeleton, cn, icons, tabsClasses } from '@repo/ui';
 
 import { ApartmentList } from '#apartments/queries/ApartmentList';
-import { failureToast, showToast } from '#common/commands/Toasts';
+import { toastedMutation } from '#common/commands/Toasts';
 import { FormDialog } from '#common/components/FormDialog';
 import { OptionSelect } from '#common/components/OptionSelect';
 import { EmptyState, PageHeader } from '#common/components/PageParts';
 import { minuteClock } from '#common/subscriptions/MinuteClock';
-import {
-  type MembershipSummary,
-  formatUnitAccessError,
-} from '#domain/UnitAccess';
+import { formatUnitAccessError } from '#domain/UnitAccess';
 import { MembershipList } from '#memberships/queries/MembershipList';
 import * as Confect from '#session/services/Confect';
 
 import { InviteMembershipDialog } from './InviteMembership.ts';
-import { MembershipListItem } from './MembershipListItem.ts';
+import {
+  CopyAppLink,
+  MembershipAction,
+  MembershipListItem,
+  ResendInvitation,
+  UpdateOccupancyType,
+} from './MembershipListItem.ts';
 
 const MembershipId = Id('memberships');
-
-const RoleTab = Schema.Literals([
-  'all',
-  'resident',
-  'gatekeeper',
-  'administrator',
-]);
-type RoleTab = typeof RoleTab.Type;
-
+const RoleTab = Schema.Literals(['all', ...MembershipsShared.ROLES]);
 const StatusFilter = Schema.Literals([
   'all',
-  'active',
-  'pending',
   'expired',
-  'revoked',
-  'rejected',
-  'withdrawn',
+  ...MembershipsShared.MembershipStatus.literals,
 ]);
-type StatusFilter = typeof StatusFilter.Type;
+const RoleTabs = makeTabs({ value: RoleTab });
+const isStatusFilter = Schema.is(StatusFilter);
 
 const ROLE_TABS = [
   { value: 'all', label: 'Todas' },
   { value: 'resident', label: 'Residentes' },
   { value: 'gatekeeper', label: 'Porteros' },
   { value: 'administrator', label: 'Administradores' },
-] as const satisfies ReadonlyArray<{ value: RoleTab; label: string }>;
+] as const;
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Todos los estados' },
@@ -67,80 +53,48 @@ const STATUS_OPTIONS = [
   { value: 'revoked', label: 'Revocadas' },
   { value: 'rejected', label: 'Rechazadas' },
   { value: 'withdrawn', label: 'Retiradas' },
-] as const satisfies ReadonlyArray<{ value: StatusFilter; label: string }>;
-
-const isRoleTab = Schema.is(RoleTab);
-const isStatusFilter = Schema.is(StatusFilter);
+] as const;
 
 export const MembershipsPanelMessage = UiSchema.TaggedEnum({
   TickedClock: { now: Schema.Finite },
-  SelectedRoleTab: { value: Schema.String },
-  PickedStatus: { value: Schema.String },
+  SelectedRoleTab: { roleTab: RoleTab },
+  PickedStatus: { status: StatusFilter },
   ClickedClearFilters: {},
-  ClickedInvitePerson: {},
-  ClosedInviteDialog: {},
+  ToggledInviteDialog: { open: Schema.Boolean },
+  RequestedAction: {
+    membershipId: MembershipId,
+    action: MembershipAction,
+  },
   RequestedRemoval: { membership: MembershipsShared.MembershipSummary },
   RequestedCloseRemoval: {},
   SubmittedRemoval: {},
   SettledRemoval: { removed: Schema.Boolean },
 });
 
-/**
- * Withdraws a Membresía pendiente's Invitación or revokes an active
- * Membresía, and toasts the outcome.
- */
+/** Withdraws a pending Invitación or revokes an active Membresía and toasts the outcome. */
 export class RemoveMembership extends Command.Service<RemoveMembership>()(
   'memberships/RemoveMembership',
   {
     args: { membershipId: MembershipId, withdrawal: Schema.Boolean },
-    success: MembershipsPanelMessage,
+    success: Schema.Boolean,
   }
 ) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const client = yield* WebSocketClient.WebSocketClient;
-      const toaster = yield* Toaster;
-      return ({ membershipId, withdrawal }) =>
+    toastedMutation(
+      ({ membershipId, withdrawal }) =>
         Confect.mutation(
           withdrawal
             ? refs.public.memberships.withdrawInvitation
             : refs.public.memberships.revoke,
           { membershipId }
-        ).pipe(
-          Effect.matchEffect({
-            onFailure: (error) =>
-              Effect.as(
-                showToast(toaster, failureToast(error)),
-                MembershipsPanelMessage.SettledRemoval({ removed: false })
-              ),
-            onSuccess: () =>
-              Effect.as(
-                showToast(toaster, {
-                  type: 'success',
-                  title: withdrawal
-                    ? 'Invitación retirada.'
-                    : 'Membresía revocada.',
-                }),
-                MembershipsPanelMessage.SettledRemoval({ removed: true })
-              ),
-          }),
-          Effect.uninterruptible,
-          Effect.provideService(WebSocketClient.WebSocketClient, client)
-        );
-    })
+        ),
+      ({ withdrawal }) =>
+        withdrawal ? 'Invitación retirada.' : 'Membresía revocada.'
+    )
   );
 }
 
-/**
- * The Administrador's view of every Membresía in the active Unidad
- * residencial: the React `MembershipsPanel`. The Rol tabs and the Estado
- * select filter the list together, with Caducadas told apart from
- * Pendientes by the clock, and revoked Membresías last. "Invitar persona"
- * opens the invite dialog. Retirar and Revocar ask first; while the removal
- * runs, the dialog's buttons are disabled and Ctrl+Enter does nothing. The
- * signed-in Administrador's `ownMembershipIds` show "Tú" and offer no
- * Revocar on their Administrador Membresía.
- */
+/** The Administrador's Membresías section with role/status filters, invite and removal dialogs. */
 export const MembershipsPanelNoDeps = Html.component({
   name: 'MembershipsPanel',
   props: Schema.Struct({
@@ -175,65 +129,66 @@ export const MembershipsPanelNoDeps = Html.component({
   }),
   update: {
     TickedClock: ($, { now }) => $.evolve({ now }),
-    SelectedRoleTab: ($, { value }) =>
-      isRoleTab(value) ? $.evolve({ roleTab: value }) : $.model,
-    PickedStatus: ($, { value }) =>
-      isStatusFilter(value) ? $.evolve({ status: value }) : $.model,
+    SelectedRoleTab: ($, { roleTab }) => $.evolve({ roleTab }),
+    PickedStatus: ($, { status }) => $.evolve({ status }),
     ClickedClearFilters: ($) => $.evolve({ roleTab: 'all', status: 'all' }),
-    ClickedInvitePerson: ($) => $.evolve({ inviteOpen: true }),
-    ClosedInviteDialog: ($) => $.evolve({ inviteOpen: false }),
+    ToggledInviteDialog: ($, { open }) => $.evolve({ inviteOpen: open }),
+    RequestedAction: ($, { membershipId, action }) => {
+      const command = MembershipAction.match(action, {
+        ClickedResend: () => ResendInvitation.make({ membershipId }),
+        ClickedCopy: () => CopyAppLink.make({ membershipId }),
+        PickedOccupancy: ({ occupancyType }) =>
+          UpdateOccupancyType.make({ membershipId, occupancyType }),
+      });
+      return $.run(command);
+    },
     RequestedRemoval: ($, { membership }) => $.evolve({ removal: membership }),
     RequestedCloseRemoval: ($) => $.evolve({ removal: null }),
     SubmittedRemoval: ($) => {
-      const removal = $.model.removal;
-      // Ctrl/Cmd+Enter reaches here even while the submit button is disabled.
-      if ($.model.removing || Predicate.isNull(removal)) return $.model;
+      const { removal, removing } = $.model;
+      // Ctrl/Cmd+Enter still fires while the submit button is disabled.
+      if (removing || Predicate.isNull(removal)) return $.model;
 
       return $.evolve({ removing: true }).run(
         RemoveMembership.make({
           membershipId: removal._id,
           withdrawal: removal.status === 'pending',
-        })
+        }).pipe(
+          Command.map((removed) =>
+            MembershipsPanelMessage.SettledRemoval({ removed })
+          )
+        )
       );
     },
     SettledRemoval: ($, { removed }) =>
-      removed
-        ? $.evolve({ removing: false, removal: null })
-        : $.evolve({ removing: false }),
+      $.evolve({ removing: false, ...(removed ? { removal: null } : {}) }),
   },
   subscriptions: () => [
     minuteClock((now) => MembershipsPanelMessage.TickedClock({ now })),
   ],
   view: (h, model) => {
     const { groupingWord, ownMembershipIds, mobile } = h.props;
-    const { memberships, apartments } = h.queries;
+    const memberships = Confect.currentResult(h.queries.memberships);
+    const apartments = Confect.currentResult(h.queries.apartments);
     const { removal } = model;
     const isWithdrawal = removal?.status === 'pending';
 
     const list = (() => {
-      const isTypedFailure =
-        AsyncResult.isSuccess(memberships) &&
-        Result.isFailure(memberships.value);
-      if (isTypedFailure)
-        return h.p
+      const loading = Card(h, { class: 'gap-2 p-4' }).children(
+        Array.from({ length: 3 }, () => Skeleton(h, { class: 'h-14' }))
+      );
+      if (Predicate.isNull(memberships)) return loading;
+      if (memberships._tag === 'Failure')
+        return h
+          .p(formatUnitAccessError(memberships.failure))
           .class('text-sm text-destructive')
-          .attr('role', 'alert')
-          .children(formatUnitAccessError(memberships.value.failure));
+          .attr('role', 'alert');
 
-      const now = model.now;
-      const isLoaded =
-        AsyncResult.isSuccess(memberships) &&
-        Result.isSuccess(memberships.value) &&
-        Predicate.isNotNull(now);
-      if (!isLoaded)
-        return Card(h, { class: 'gap-2 p-4' }).children(
-          Skeleton(h, { class: 'h-14' }),
-          Skeleton(h, { class: 'h-14' }),
-          Skeleton(h, { class: 'h-14' })
-        );
+      const { now } = model;
+      if (Predicate.isNull(now)) return loading;
 
-      const filtered = memberships.value.success
-        .filter((member: MembershipSummary) => {
+      const filtered = memberships.success
+        .filter((member) => {
           const matchesRole =
             model.roleTab === 'all' || member.role === model.roleTab;
           const isExpired =
@@ -242,15 +197,14 @@ export const MembershipsPanelNoDeps = Html.component({
           const matchesStatus =
             model.status === 'all' ||
             (isExpired ? 'expired' : member.status) === model.status;
-
           return matchesRole && matchesStatus;
         })
-        .sort((left, right) => {
-          const revokedOrder =
+        .sort(
+          (left, right) =>
             Number(left.status === 'revoked') -
-            Number(right.status === 'revoked');
-          return revokedOrder || right.invitedAt - left.invitedAt;
-        });
+              Number(right.status === 'revoked') ||
+            right.invitedAt - left.invitedAt
+        );
 
       if (filtered.length === 0)
         return EmptyState(h, {
@@ -264,46 +218,36 @@ export const MembershipsPanelNoDeps = Html.component({
           ],
         });
 
+      const items = filtered.map((membership) => {
+        const membershipId = membership._id;
+        return MembershipListItem(h, {
+          membership,
+          groupingWord,
+          isOwnMembership: ownMembershipIds.includes(membershipId),
+          now,
+          busy:
+            h.isRunning(ResendInvitation, { membershipId }) ||
+            h.isRunning(UpdateOccupancyType, { membershipId }) ||
+            h.isRunning(CopyAppLink, { membershipId }),
+          onAction: (action) =>
+            MembershipsPanelMessage.RequestedAction({ membershipId, action }),
+          onRemove: MembershipsPanelMessage.RequestedRemoval({ membership }),
+        });
+      });
+
       return Card(h, { class: 'gap-0 py-0' }).children(
-        h.ul.class('flex flex-col divide-y').children(
-          filtered.map((membership: MembershipSummary) =>
-            MembershipListItem(h, {
-              key: membership._id,
-              props: {
-                membership,
-                groupingWord,
-                isOwnMembership: ownMembershipIds.includes(membership._id),
-                now,
-              },
-              onEmit: {
-                RequestedRemoval: ({ membership: requested }) =>
-                  MembershipsPanelMessage.RequestedRemoval({
-                    membership: requested,
-                  }),
-              },
-            })
-          )
-        )
+        h.ul(items).class('flex flex-col divide-y')
       );
     })();
 
-    const roleTabs = Tabs(h, {
+    const roleTabs = RoleTabs(h, {
       key: 'role-tabs',
-      props: {
-        value: model.roleTab,
-        tabs: ROLE_TABS.map(({ value }) => ({ value })),
-      },
-      onEmit: {
-        Selected: ({ value }) =>
-          MembershipsPanelMessage.SelectedRoleTab({ value }),
-      },
+      props: { value: model.roleTab, tabs: ROLE_TABS },
+      onEmit: ({ value }) =>
+        MembershipsPanelMessage.SelectedRoleTab({ roleTab: value }),
       view: (tabs) =>
         tabs
-          .root(
-            h.div
-              .attrs({ 'data-slot': 'tabs', 'data-orientation': 'horizontal' })
-              .class(tabsClasses.root)
-          )
+          .root(h.div.attr('data-slot', 'tabs').class(tabsClasses.root))
           .children(
             tabs
               .list(
@@ -331,92 +275,89 @@ export const MembershipsPanelNoDeps = Html.component({
     });
 
     const apartmentRows =
-      AsyncResult.isSuccess(apartments) && Result.isSuccess(apartments.value)
-        ? apartments.value.success
-        : [];
+      apartments?._tag === 'Success' ? apartments.success : [];
 
-    return h.div.class('flex min-w-0 flex-col gap-6').children(
-      PageHeader(h, {
-        eyebrow: 'Personas',
-        title: 'Membresías',
-        description: [
-          'Residentes, Porteros y Administradores de la unidad. La Membresía se activa cuando la persona acepta la Invitación.',
-        ],
-        actions: [
-          Button(h)
-            .on('click', MembershipsPanelMessage.ClickedInvitePerson())
-            .children(Icon(h, icons.UserPlus), 'Invitar persona'),
-        ],
-      }),
-      h.div
-        .class(
-          'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
-        )
-        .children(
-          h.div
-            .class('-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0')
-            .children(roleTabs),
-          h.div.class('shrink-0 sm:w-52').children(
-            OptionSelect(h, {
-              key: 'status',
-              props: {
-                label: 'Estado',
-                hideLabel: true,
-                value: model.status,
-                options: STATUS_OPTIONS,
-              },
-              onEmit: {
-                Picked: ({ value }) =>
-                  MembershipsPanelMessage.PickedStatus({ value }),
-              },
-            })
+    return h
+      .div(
+        PageHeader(h, {
+          eyebrow: 'Personas',
+          title: 'Membresías',
+          description: [
+            'Residentes, Porteros y Administradores de la unidad. La Membresía se activa cuando la persona acepta la Invitación.',
+          ],
+          actions: [
+            Button(h)
+              .on(
+                'click',
+                MembershipsPanelMessage.ToggledInviteDialog({ open: true })
+              )
+              .children(Icon(h, icons.UserPlus), 'Invitar persona'),
+          ],
+        }),
+        h
+          .div(
+            h.div(roleTabs).class('-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0'),
+            h
+              .div(
+                OptionSelect(h, {
+                  key: 'status',
+                  props: {
+                    label: 'Estado',
+                    hideLabel: true,
+                    value: model.status,
+                    options: STATUS_OPTIONS,
+                  },
+                  onEmit: ({ value }) =>
+                    isStatusFilter(value)
+                      ? MembershipsPanelMessage.PickedStatus({ status: value })
+                      : undefined,
+                })
+              )
+              .class('shrink-0 sm:w-52')
           )
-        ),
-      list,
-      // Always drawn, as React's was, so closing plays the dialog's exit.
-      InviteMembershipDialog(h, {
-        key: 'invite',
-        props: {
-          open: model.inviteOpen,
-          apartments: apartmentRows,
-          groupingWord,
+          .class(
+            'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
+          ),
+        list,
+        InviteMembershipDialog(h, {
+          key: 'invite',
+          props: {
+            open: model.inviteOpen,
+            apartments: apartmentRows,
+            groupingWord,
+            mobile,
+          },
+          onEmit: () =>
+            MembershipsPanelMessage.ToggledInviteDialog({ open: false }),
+        }),
+        FormDialog(h, {
+          key: 'removal',
+          open: Predicate.isNotNull(removal),
           mobile,
-        },
-        onEmit: {
-          Closed: () => MembershipsPanelMessage.ClosedInviteDialog(),
-        },
-      }),
-      FormDialog(h, {
-        key: 'removal',
-        open: Predicate.isNotNull(removal),
-        mobile,
-        title: isWithdrawal ? 'Retirar Invitación' : 'Revocar Membresía',
-        description: isWithdrawal
-          ? `Si retiras la Invitación, ${removal.email} ya no podrá aceptarla.`
-          : `La Membresía de ${removal?.name ?? ''} se revoca de inmediato y no se puede deshacer. Volver a invitar a la persona crea una Membresía nueva.`,
-        onClose: MembershipsPanelMessage.RequestedCloseRemoval(),
-        onSubmit: MembershipsPanelMessage.SubmittedRemoval(),
-        body: [],
-        actions: [
-          Button(h, { variant: 'outline', disabled: model.removing })
-            .on('click', MembershipsPanelMessage.RequestedCloseRemoval())
-            .children('Cancelar'),
-          Button(h, {
-            type: 'submit',
-            variant: 'destructive',
-            disabled: model.removing,
-          }).children(isWithdrawal ? 'Retirar' : 'Revocar'),
-        ],
-      })
-    );
+          title: isWithdrawal ? 'Retirar Invitación' : 'Revocar Membresía',
+          description: isWithdrawal
+            ? `Si retiras la Invitación, ${removal.email} ya no podrá aceptarla.`
+            : `La Membresía de ${removal?.name ?? ''} se revoca de inmediato y no se puede deshacer. Volver a invitar a la persona crea una Membresía nueva.`,
+          onClose: MembershipsPanelMessage.RequestedCloseRemoval(),
+          onSubmit: MembershipsPanelMessage.SubmittedRemoval(),
+          body: [],
+          pending: model.removing,
+          destructive: true,
+          submitLabel: isWithdrawal ? 'Retirar' : 'Revocar',
+        })
+      )
+      .class('flex min-w-0 flex-col gap-6');
   },
 });
 
-/** The Membresías section with its queries and Commands. */
+/** The Membresías section wired with its queries and Commands. */
 export const MembershipsPanel = MembershipsPanelNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       RemoveMembership.layer,
+      ResendInvitation.layer,
+      UpdateOccupancyType.layer,
+      CopyAppLink.layer,
       MembershipList.layer,
       ApartmentList.layer
     )

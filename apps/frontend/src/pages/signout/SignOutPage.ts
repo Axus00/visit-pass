@@ -1,5 +1,4 @@
-import * as Effect from 'effect/Effect';
-import * as Schema from 'effect/Schema';
+import { Schema } from 'effect';
 import { Command, Component } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 
@@ -8,16 +7,12 @@ import { GlobalSpinner } from '@repo/ui';
 import { appName } from '#domain/AppName';
 import { Session } from '#session/services/Session';
 
-/**
- * Ends the WorkOS session and returns to `/signout-callback`, an absolute URL
- * that must match a sign-out URI configured in WorkOS.
- */
+/** Ends the WorkOS session and returns to the same-origin `/signout-callback`. */
 export class StartSignOut extends Command.Service<StartSignOut>()(
   'signout/StartSignOut'
 ) {
   static readonly layer = this.toLayer(
-    Effect.map(
-      Session,
+    Session.useSync(
       (session) => () =>
         session.signOut({
           returnTo: new URL('/signout-callback', window.location.origin).href,
@@ -26,10 +21,7 @@ export class StartSignOut extends Command.Service<StartSignOut>()(
   );
 }
 
-/**
- * `/signout`: the root's gate guarantees a session here. Sign-out starts once
- * per mount; AuthKit removes the local session before it navigates away.
- */
+/** `/signout`: starts sign-out once per mount behind the global spinner. */
 export const SignOutPageNoDeps = Html.component({
   name: 'SignOutPage',
   model: Schema.Null,

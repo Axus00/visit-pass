@@ -1,51 +1,46 @@
-import * as Predicate from 'effect/Predicate';
+import type { Validation } from 'effect/ui';
 import type { Html } from 'effect/ui/html';
 
 import { Input, Label } from '@repo/ui';
 
-/**
- * A labelled text input with its validation message: the React
- * `Forms.InputField`, with the same markup. `required` only draws the `*`
- * and `aria-required`, as React did; the form's rules decide. Email inputs
- * keep `type="email"`, so the browser's own check still runs on submit.
- */
-export const InputField = <M>(
+/** Keep native email validation. Effect UI owns the required marker and errors. */
+export const InputField = <M, Name extends string>(
   h: Html.H<M>,
   options: {
-    readonly id: string;
+    readonly name: Name;
     readonly label: string;
-    readonly required?: boolean | undefined;
-    readonly error: string | null;
-    readonly value: string;
-    readonly onInput: (value: string) => M;
-    /** Plain attributes for the `<input>`: `type`, `placeholder`, `autofocus`, … */
-    readonly attrs?: Readonly<Record<string, string>> | undefined;
+    readonly field: Validation.Field<string | null>;
+    readonly onInput: (change: { name: Name; value: string }) => M;
+    readonly attrs: Readonly<Record<string, string>>;
+    readonly errorText?: string;
   }
 ) => {
-  const required = options.required === true;
-  const hasError = Predicate.isNotNull(options.error);
-
+  const { name, label, field, attrs, onInput } = options;
+  const id = h.id(name);
+  const invalid = field._tag === 'Invalid';
   return h.div
     .class('flex flex-col gap-1.5')
-    .attrs(hasError ? { 'data-invalid': '' } : {})
+    .attr('data-invalid', invalid ? '' : undefined)
     .children(
       Label(h, { class: 'gap-1' })
-        .attr('for', options.id)
+        .attr('for', id)
         .children(
-          options.label,
-          required ? h.span.class('text-destructive').children('*') : null
+          label,
+          field.required && h.span('*').class('text-destructive')
         ),
       Input(h)
         .attrs({
-          ...options.attrs,
-          id: options.id,
-          'aria-invalid': `${hasError}`,
-          'aria-required': `${required}`,
+          autocomplete: 'off',
+          ...attrs,
+          id,
+          'aria-invalid': `${invalid}`,
+          'aria-required': `${field.required}`,
         })
-        .value(options.value)
-        .on('input', ({ value }) => options.onInput(value)),
-      hasError
-        ? h.p.class('text-xs text-destructive').children(options.error)
-        : null
+        .value(field.value ?? '')
+        .on('input', ({ value }) => onInput({ name, value })),
+      invalid &&
+        h
+          .p(options.errorText ?? field.errors[0])
+          .class('text-xs text-destructive')
     );
 };

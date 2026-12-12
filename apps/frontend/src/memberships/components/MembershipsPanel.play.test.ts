@@ -319,23 +319,30 @@ layer(testLayer, { buildPerTest: true })('MembershipsPanel', (it) => {
       })
   );
 
-  it.effect('resends an Invitación and says so', () =>
-    Effect.gen(function* () {
-      const convex = yield* FakeConvex;
-      const play = yield* mount([rosa]);
+  it.effect(
+    'disables only the selected row during resend and reports success',
+    () =>
+      Effect.gen(function* () {
+        const convex = yield* FakeConvex;
+        const play = yield* mount([rosa, carlos]);
 
-      yield* play.click(button('Reenviar'));
-      yield* play.expect(button('Reenviar')).toBeDisabled(false);
-      assert.deepStrictEqual(convex.calls(), [
-        {
-          name: 'memberships:resendInvitation',
-          args: { membershipId: 'm_rosa' },
-        },
-      ]);
-      assert.deepStrictEqual(yield* toasts, [
-        { type: 'success', title: 'Solicitud de reenvío registrada.' },
-      ]);
-    })
+        yield* convex.hold('memberships:resendInvitation');
+        yield* play.click(button('Reenviar'));
+        yield* play.expect(button('Reenviar')).toBeDisabled();
+        yield* play.expect(button('Retirar')).toBeDisabled();
+        yield* play.expect(button('Revocar')).toBeDisabled(false);
+        yield* convex.release('memberships:resendInvitation');
+        yield* play.expect(button('Reenviar')).toBeDisabled(false);
+        assert.deepStrictEqual(convex.calls(), [
+          {
+            name: 'memberships:resendInvitation',
+            args: { membershipId: 'm_rosa' },
+          },
+        ]);
+        assert.deepStrictEqual(yield* toasts, [
+          { type: 'success', title: 'Solicitud de reenvío registrada.' },
+        ]);
+      })
   );
 
   it.effect('changes an active Residente’s Tipo de ocupación', () =>

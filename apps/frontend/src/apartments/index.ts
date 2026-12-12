@@ -1,12 +1,6 @@
-/**
- * The apartments slice: what the Administrador workspace draws from it. The
- * app provides `ApartmentsFeaturesLive` beside the workspace, which renders
- * the Apartamentos and Ajustes sections and Inicio's "Agregar Apartamento"
- * dialog through their `Feature.Service` contracts.
- */
-import * as Layer from 'effect/Layer';
+import { Layer } from 'effect';
 
-import { NewApartmentDialog } from '#apartments/components/ApartmentFormDialog';
+import { ApartmentFormDialog } from '#apartments/components/ApartmentFormDialog';
 import { ApartmentsPanel } from '#apartments/components/ApartmentsPanel';
 import { UnitSettingsPanel } from '#apartments/components/UnitSettingsPanel';
 import {
@@ -24,5 +18,5 @@ export { ApartmentList } from '#apartments/queries/ApartmentList';
 export const ApartmentsFeaturesLive = Layer.mergeAll(
   ApartmentsPanelFeature.toLayer(ApartmentsPanel),
   UnitSettingsPanelFeature.toLayer(UnitSettingsPanel),
-  ApartmentFormDialogFeature.toLayer(NewApartmentDialog)
+  ApartmentFormDialogFeature.toLayer(ApartmentFormDialog)
 );

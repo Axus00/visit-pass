@@ -39,7 +39,8 @@ The web app (`apps/frontend`) is a Vite SPA rendered with `effect/ui` and `effec
 
 - Read live data with one `Query.StreamService` per backend query, in the slice that owns it, built from `liveResult(ref)` and `follow(ref, toArgs)` in `#session/services/Confect`. A query's value is `AsyncResult<Result<Returns, TypedError>>`: `Initial` is loading, `Result.Failure` is a typed error the view shows, and an untyped failure fails the page.
 - Return `undefined` from a query's `args` to disable it, for example while the session has no Organization.
-- Write with `Confect.mutation` / `Confect.action` inside a `Command.Service` whose `static layer` captures `WebSocketClient`. Keep `pending` in the model, set on the click and cleared by the settle message, and disable the action while it runs, including keyboard submission.
+- Write with `Confect.mutation` / `Confect.action` inside a `Command.Service` whose `static layer` captures `WebSocketClient`. Use `h.isRunning(CommandName)` when only the view needs to disable a simple control. For independent rows, group the command by row ID and pass the same ID to `h.isRunning`.
+- Keep `pending` in the model when `update` must ignore a second submission, including keyboard submissions and confirmations. Set it when issuing the command, guard the handler, and clear it on settlement.
 - Anything that must outlive the component that started it (an Organization switch, a navigation, a toast) runs inside the Command body, made uninterruptible, and does not rely on a settle message.
 
 ## Forms

@@ -1,42 +1,9 @@
-/**
- * Typed Convex reads and writes over the session's `WebSocketClient`, shaped
- * for `effect/ui` queries and Commands.
- *
- * - A live query's value is a `Result` of the ref's returns and its declared
- *   error (middleware errors included), so a typed failure such as
- *   `RoleRequiredError` is data the view shows, and the subscription stays
- *   open for the next update, as `@confect/react`'s `useQuery` did.
- * - Anything else (a server bug, a lost connection, a codec mismatch) is a
- *   defect: the query's result is an `AsyncResult.Failure`, which a page shows
- *   as the route error screen, where the React app's error boundary did.
- * - A mutation or action fails with the ref's typed error, or `CallFailed`
- *   for anything untyped, so a Command can toast either.
- *
- * Declare one `Query.StreamService` per ref in the slice that reads it:
- *
- * ```ts
- * export class MyAccess extends Query.StreamService<MyAccess>()(
- *   'memberships/MyAccess',
- *   { success: liveResult(refs.public.memberships.myAccess) }
- * ) {
- *   static readonly layer = this.toLayer(
- *     follow(refs.public.memberships.myAccess, () => ({}))
- *   );
- * }
- * ```
- *
- * The signed-in area gives every session (user and Organization) its own query
- * cache, so a result never outlives the session that read it.
- */
+/** Typed Convex queries, mutations and actions over Confect's `WebSocketClient`. */
 import { MiddlewareSpec, type Ref } from '@confect/core';
 import { WebSocketClient } from '@confect/js';
-import * as Effect from 'effect/Effect';
-import * as Predicate from 'effect/Predicate';
-import * as Result from 'effect/Result';
-import * as Schema from 'effect/Schema';
-import * as Stream from 'effect/Stream';
+import { Effect, Predicate, Result, Schema, Stream } from 'effect';
+import { AsyncResult } from 'effect/reactivity';
 
-/** The ref's declared error codec: its own `error` and its middlewares', or `Never`. */
 const errorSchemaOf = (ref: Ref.AnyConfect): Schema.Codec<unknown, unknown> => {
   const schemas = [
     ...(Predicate.isUndefined(ref.error) ? [] : [ref.error]),
@@ -44,17 +11,21 @@ const errorSchemaOf = (ref: Ref.AnyConfect): Schema.Codec<unknown, unknown> => {
   ] as ReadonlyArray<Schema.Codec<unknown, unknown>>;
   const [first, ...rest] = schemas;
   if (Predicate.isUndefined(first)) return Schema.Never;
-  if (rest.length === 0) return first;
-  return Schema.Union(schemas);
+  return rest.length === 0 ? first : Schema.Union(schemas);
 };
 
-/** A live query's value: the decoded returns, or the ref's typed error. */
+/** A live query's decoded returns or typed backend error. */
 export type LiveResult<Q extends Ref.AnyPublicQuery> = Result.Result<
   Ref.Returns<Q>,
   Ref.Error<Q>
 >;
 
-/** The `success` Schema of a stream query over `ref`. */
+/** Read only the current emission. Never fall back to a previous query's data. */
+export const currentResult = <A, E>(
+  query: AsyncResult.AsyncResult<Result.Result<A, E>>
+) => (AsyncResult.isSuccess(query) ? query.value : null);
+
+/** The `success` Schema for a `Query.StreamService` over `ref`. */
 export const liveResult = <Q extends Ref.AnyPublicQuery & Ref.AnyConfect>(
   ref: Q
 ): Schema.Codec<LiveResult<Q>, unknown> =>
@@ -68,16 +39,12 @@ const isUntypedFailure = (
 ): error is WebSocketClient.WebSocketClientError | Schema.SchemaError =>
   WebSocketClient.WebSocketClientError.is(error) || Schema.isSchemaError(error);
 
-/**
- * The stream function of a stream query over `ref`: each pushed value, or
- * typed failure, as a `Result`. Untyped failures end it as a defect.
- */
+/** Stream handler for a `Query.StreamService`; untyped failures die the stream. */
 export const follow = <Q extends Ref.AnyPublicQuery, Args>(
   ref: Q,
   toArgs: (args: Args) => Ref.Args<Q>
 ) =>
-  Effect.map(
-    WebSocketClient.WebSocketClient,
+  WebSocketClient.WebSocketClient.useSync(
     (client) =>
       (args: Args): Stream.Stream<LiveResult<Q>> =>
         client
@@ -94,7 +61,7 @@ export const follow = <Q extends Ref.AnyPublicQuery, Args>(
           )
   );
 
-/** A Convex call failed with no typed error: a server bug, a dropped connection or a codec mismatch. */
+/** Untyped Convex failure (server error, dropped connection or codec mismatch). */
 export class CallFailed extends Schema.TaggedError<CallFailed>()('CallFailed', {
   cause: Schema.Defect(),
 }) {}
@@ -105,13 +72,11 @@ const typedOrCallFailed = <A, E>(
     E | WebSocketClient.WebSocketClientError | Schema.SchemaError
   >
 ): Effect.Effect<A, Exclude<E, never> | CallFailed> =>
-  effect.pipe(
-    Effect.mapError((error) =>
-      isUntypedFailure(error) ? new CallFailed({ cause: error }) : (error as E)
-    )
+  Effect.mapError(effect, (error) =>
+    isUntypedFailure(error) ? new CallFailed({ cause: error }) : (error as E)
   );
 
-/** Runs a public mutation: its returns, its typed error, or `CallFailed`. */
+/** Runs a public mutation, failing with its typed error or `CallFailed`. */
 export const mutation = <M extends Ref.AnyPublicMutation>(
   ref: M,
   ...args: Ref.OptionalArgs<M>
@@ -124,7 +89,7 @@ export const mutation = <M extends Ref.AnyPublicMutation>(
     typedOrCallFailed(client.mutation(ref, ...args))
   );
 
-/** Runs a public action: its returns, its typed error, or `CallFailed`. */
+/** Runs a public action, failing with its typed error or `CallFailed`. */
 export const action = <A extends Ref.AnyPublicAction>(
   ref: A,
   ...args: Ref.OptionalArgs<A>

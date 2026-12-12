@@ -1,9 +1,6 @@
 import { AppRoute, NavigateToHref } from '#routes';
-import * as Effect from 'effect/Effect';
-import * as Predicate from 'effect/Predicate';
-import * as Schema from 'effect/Schema';
-import * as Stream from 'effect/Stream';
-import { Command, Component, Subscription, UiSchema } from 'effect/ui';
+import { Effect, Predicate, Schema } from 'effect';
+import { Command, Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 
 import { GlobalSpinner } from '@repo/ui';
@@ -27,10 +24,7 @@ export const CallbackPageMessage = UiSchema.TaggedEnum({
   ChangedSession: { session: SessionState },
 });
 
-/**
- * Reads and clears the `returnTo` the sign-in tab stored, and picks where to
- * land: the callback `state`, then the stored copy, then `/app`.
- */
+/** Reads and clears the stored `returnTo`, preferring WorkOS's echoed `state`. */
 export const consumeCallbackReturnTo = (state: string | undefined): string => {
   const storedReturnTo = sessionStorage.getItem(postLoginReturnToKey);
   sessionStorage.removeItem(postLoginReturnToKey);
@@ -51,7 +45,6 @@ const ResolveReturnTo = Command.make(
     )
 );
 
-/** Navigates once both the target and the session are settled. */
 const leave = (returnTo: string | null, session: SessionState) => {
   const isUnsettled = Predicate.isNull(returnTo) || isSessionLoading(session);
   if (isUnsettled) return [];
@@ -62,10 +55,7 @@ const leave = (returnTo: string | null, session: SessionState) => {
   return [NavigateToHref.make({ href, replace: true }).pipe(Command.asNoop)];
 };
 
-/**
- * `/callback`: AuthKit finishes the code exchange on its own. Signed in, the
- * page goes to the resolved `returnTo`; otherwise back to `/signin` with it.
- */
+/** `/callback`: waits for AuthKit's code exchange, then lands on `returnTo` or `/signin`. */
 export const CallbackPageNoDeps = Html.component({
   name: 'CallbackPage',
   props: Schema.Struct({ state: Schema.optional(Schema.String) }),
@@ -77,9 +67,7 @@ export const CallbackPageNoDeps = Html.component({
 }).make({
   init: ($) =>
     $.set({ returnTo: null, session: initialSessionState }).run(
-      ResolveReturnTo.make(
-        Predicate.isUndefined($.props.state) ? {} : { state: $.props.state }
-      )
+      ResolveReturnTo.make($.props)
     ),
   update: {
     ResolvedReturnTo: ($, { returnTo }) =>
@@ -88,11 +76,8 @@ export const CallbackPageNoDeps = Html.component({
       $.evolve({ session }).run(...leave($.model.returnTo, session)),
   },
   subscriptions: () => [
-    Subscription.make(
-      'session',
-      Stream.map(Session.stateChanges, (session) =>
-        CallbackPageMessage.ChangedSession({ session })
-      )
+    Session.subscription((session) =>
+      CallbackPageMessage.ChangedSession({ session })
     ),
   ],
   view: (h) =>

@@ -1,112 +1,73 @@
-import * as Predicate from 'effect/Predicate';
-import * as Schema from 'effect/Schema';
+import { Predicate, Schema } from 'effect';
 import { UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import { Select } from 'effect/ui/kit';
+import { Select, SelectEvents, SelectItem } from 'effect/ui/kit';
 
-import { Icon, Label, cn, icons, selectClasses } from '@repo/ui';
+import { Icon, Label, cn, icons, selectClasses as styles, tw } from '@repo/ui';
 
-export const OptionSelectOption = Schema.Struct({
-  value: Schema.String,
-  label: Schema.String,
-});
-export type OptionSelectOption = typeof OptionSelectOption.Type;
+const Events = UiSchema.TaggedEnum({ Picked: { value: Schema.String } });
+const arrow = tw`z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4`;
 
-export const OptionSelectProps = Schema.Struct({
-  label: Schema.String,
-  /** Keeps the label for screen readers only. */
-  hideLabel: Schema.optional(Schema.Boolean),
-  /** The selected option's value; `null` shows the placeholder. */
-  value: Schema.NullOr(Schema.String),
-  options: Schema.Array(OptionSelectOption),
-  placeholder: Schema.optional(Schema.String),
-  disabled: Schema.optional(Schema.Boolean),
-  /** A validation message under the trigger, which also marks it invalid. */
-  error: Schema.optional(Schema.NullOr(Schema.String)),
-});
-export type OptionSelectProps = typeof OptionSelectProps.Type;
-
-const OptionSelectMessage = UiSchema.TaggedEnum({
-  RequestedOpenSelect: {},
-  RequestedCloseSelect: {},
-  PickedOption: { value: Schema.String },
-});
-
-/** The value the user picked; the caller stores it and passes it back as `value`. */
-export const OptionSelectEvents = UiSchema.TaggedEnum({
-  Picked: { value: Schema.String },
-});
-
-/**
- * A labelled single-choice select over a closed list of options: the React
- * `Forms.OptionSelect`, drawn on the kit `Select` with the shadcn classes.
- * The select owns only whether its popup is open; the value is the caller's.
- */
+/** The parent owns the value. The kit handles keys, focus, and selection. */
 export const OptionSelect = Html.component({
   name: 'OptionSelect',
-  props: OptionSelectProps,
+  props: Schema.Struct({
+    label: Schema.String,
+    hideLabel: Schema.optional(Schema.Boolean),
+    value: Schema.NullOr(Schema.String),
+    options: Schema.Array(SelectItem),
+    placeholder: Schema.optional(Schema.String),
+    disabled: Schema.optional(Schema.Boolean),
+    error: Schema.optional(Schema.NullOr(Schema.String)),
+  }),
   model: Schema.Struct({ open: Schema.Boolean }),
-  message: OptionSelectMessage,
-  events: OptionSelectEvents,
+  message: SelectEvents,
+  events: Events,
 }).make({
   init: () => ({ open: false }),
   update: {
-    RequestedOpenSelect: ($) => $.evolve({ open: true }),
-    RequestedCloseSelect: ($) => $.evolve({ open: false }),
-    PickedOption: ($, { value }) =>
-      $.evolve({ open: false }).emit(OptionSelectEvents.Picked({ value })),
+    RequestedOpen: ($) => $.evolve({ open: true }),
+    RequestedClose: ($) => $.evolve({ open: false }),
+    Settled: ($) => $.model,
+    Picked: ($, { value }) => {
+      const picked = Predicate.isString(value) && value !== '';
+      return picked
+        ? $.evolve({ open: false }).emit(Events.Picked({ value }))
+        : $.model;
+    },
   },
-  view: (h, model) => {
-    const { props } = h;
-    const triggerId = h.id('trigger');
-    const error = props.error ?? null;
-    const hasError = Predicate.isNotNull(error);
-
-    return h.div.class('flex flex-col gap-1.5').children(
-      Label(h, {
-        class: props.hideLabel === true ? 'sr-only' : undefined,
-      })
-        .attr('for', triggerId)
-        .children(props.label),
-      Select(h, {
-        props: {
-          open: model.open,
-          items: props.options,
-          value: props.value,
-          id: triggerId,
-          disabled: props.disabled === true,
-          sideOffset: 4,
-          ...(Predicate.isUndefined(props.placeholder)
-            ? {}
-            : { placeholder: props.placeholder }),
-        },
-        onEmit: {
-          RequestedOpen: () => OptionSelectMessage.RequestedOpenSelect(),
-          RequestedClose: () => OptionSelectMessage.RequestedCloseSelect(),
-          Picked: ({ value }) =>
-            Predicate.isString(value) && value !== ''
-              ? OptionSelectMessage.PickedOption({ value })
-              : undefined,
-          Settled: () => undefined,
-        },
-        // `contents` keeps the trigger a direct flex item, as React's was;
-        // the positioner is a popover in the top layer, out of the flow.
-        view: (select) =>
-          h.div.class('contents').children(
-            select
+  view: (h, { open }) => {
+    const { label, hideLabel, value, options, disabled, placeholder, error } =
+      h.props;
+    const id = h.id('trigger');
+    const invalid = Predicate.isNotNullish(error);
+    return h
+      .div(
+        Label(h, { class: hideLabel ? 'sr-only' : undefined })
+          .attr('for', id)
+          .children(label),
+        Select(h, {
+          props: {
+            open,
+            items: options,
+            value,
+            id,
+            disabled,
+            placeholder,
+            sideOffset: 4,
+          },
+          onEmit: (event) => event,
+          view: (select) => {
+            // Prevent the browser from moving focus back from the aligned popup.
+            const trigger = select
               .trigger(
                 h.button
                   .attrs({
                     'data-slot': 'select-trigger',
                     'data-size': 'default',
-                    'aria-invalid': `${hasError}`,
+                    'aria-invalid': `${invalid}`,
                   })
-                  .class(cn(selectClasses.trigger, 'w-full'))
-                  // The kit opens on mousedown and focuses the highlighted
-                  // option. The browser would then focus the trigger, which
-                  // the kit reads as closing an aligned popup, so a mouse
-                  // click would open and close it at once. Keeping focus put
-                  // lets the popup stay open, as Base UI's did.
+                  .class(cn(styles.trigger, 'w-full'))
                   .on('mousedown', () => undefined, {
                     preventDefault: 'always',
                   })
@@ -115,11 +76,64 @@ export const OptionSelect = Html.component({
                 select
                   .value(h.span)
                   .attr('data-slot', 'select-value')
-                  .class(selectClasses.value),
-                Icon(h, icons.ChevronDown, { class: selectClasses.icon })
-              ),
-            select.open || select.mounted
-              ? select
+                  .class(styles.value),
+                Icon(h, icons.ChevronDown, { class: styles.icon })
+              );
+            const visible = select.open || select.mounted;
+            if (!visible) return h.div(trigger).class('contents');
+
+            const items = options.map(({ value, label }) =>
+              select
+                .item({
+                  element: h.div
+                    .attr('data-slot', 'select-item')
+                    .class(styles.item),
+                  value,
+                })
+                .children(
+                  select.itemText(h.div).class(styles.itemText).children(label),
+                  select
+                    .itemIndicator({
+                      element: h.span.class(styles.itemIndicator),
+                      value,
+                    })
+                    ?.children(
+                      Icon(h, icons.Check, { class: 'pointer-events-none' })
+                    )
+                )
+            );
+            const group = h
+              .div(items)
+              .attrs({ role: 'group', 'data-slot': 'select-group' })
+              .class('scroll-my-1 p-1');
+            const popup = select
+              .popup(h.div)
+              .attrs({
+                'data-slot': 'select-content',
+                'data-align-trigger': 'true',
+              })
+              .class(styles.popup)
+              .children(
+                select
+                  .scrollUpArrow({
+                    element: h.div
+                      .attr('data-slot', 'select-scroll-up-button')
+                      .class('top-0', arrow),
+                  })
+                  ?.children(Icon(h, icons.ChevronUp)),
+                select.list(h.div).children(group),
+                select
+                  .scrollDownArrow({
+                    element: h.div
+                      .attr('data-slot', 'select-scroll-down-button')
+                      .class('bottom-0', arrow),
+                  })
+                  ?.children(Icon(h, icons.ChevronDown))
+              );
+            return h
+              .div(
+                trigger,
+                select
                   .positioner(h.div)
                   .class('isolate z-50')
                   .style({
@@ -128,76 +142,13 @@ export const OptionSelect = Html.component({
                     background: 'transparent',
                     overflow: 'visible',
                   })
-                  .children(
-                    select
-                      .popup(h.div)
-                      .attrs({
-                        'data-slot': 'select-content',
-                        'data-align-trigger': 'true',
-                      })
-                      .class(selectClasses.popup)
-                      .children(
-                        select
-                          .scrollUpArrow({
-                            element: h.div
-                              .attr('data-slot', 'select-scroll-up-button')
-                              .class(
-                                "top-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4"
-                              ),
-                          })
-                          ?.children(Icon(h, icons.ChevronUp)),
-                        select.list(h.div).children(
-                          h.div
-                            .attrs({
-                              role: 'group',
-                              'data-slot': 'select-group',
-                            })
-                            .class('scroll-my-1 p-1')
-                            .children(
-                              props.options.map((option) =>
-                                select
-                                  .item({
-                                    element: h.div
-                                      .attr('data-slot', 'select-item')
-                                      .class(selectClasses.item),
-                                    value: option.value,
-                                  })
-                                  .children(
-                                    select
-                                      .itemText(h.div)
-                                      .class(selectClasses.itemText)
-                                      .children(option.label),
-                                    select
-                                      .itemIndicator({
-                                        element: h.span.class(
-                                          selectClasses.itemIndicator
-                                        ),
-                                        value: option.value,
-                                      })
-                                      ?.children(
-                                        Icon(h, icons.Check, {
-                                          class: 'pointer-events-none',
-                                        })
-                                      )
-                                  )
-                              )
-                            )
-                        ),
-                        select
-                          .scrollDownArrow({
-                            element: h.div
-                              .attr('data-slot', 'select-scroll-down-button')
-                              .class(
-                                "bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4"
-                              ),
-                          })
-                          ?.children(Icon(h, icons.ChevronDown))
-                      )
-                  )
-              : null
-          ),
-      }),
-      hasError ? h.p.class('text-xs text-destructive').children(error) : null
-    );
+                  .children(popup)
+              )
+              .class('contents');
+          },
+        }),
+        invalid ? h.p(error).class('text-xs text-destructive') : null
+      )
+      .class('flex flex-col gap-1.5');
   },
 });

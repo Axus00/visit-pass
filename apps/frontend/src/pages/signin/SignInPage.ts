@@ -7,7 +7,7 @@ import { HostedAuthRedirect } from '#session/components/HostedAuthRedirect';
 /** `/signin?returnTo=…`: hands off to AuthKit's hosted sign-in page. */
 export const SignInPage = <M>(
   h: Html.H<M>,
-  route: Extract<AppRoute, { readonly _tag: 'SignIn' }>
+  route: typeof AppRoute.cases.SignIn.Type
 ) =>
   HostedAuthRedirect(h, {
     key: 'signin',

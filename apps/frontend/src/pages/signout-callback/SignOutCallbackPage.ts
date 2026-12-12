@@ -1,7 +1,6 @@
 import { AppNavigation, AppRoute } from '#routes';
-import * as Schema from 'effect/Schema';
-import * as Stream from 'effect/Stream';
-import { Command, Component, Router, Subscription, UiSchema } from 'effect/ui';
+import { Schema } from 'effect';
+import { Command, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 
 import { ButtonLink, GlobalSpinner, Icon, icons } from '@repo/ui';
@@ -14,11 +13,7 @@ export const SignOutCallbackPageMessage = UiSchema.TaggedEnum({
   ChangedWorkOS: { workos: WorkOSState },
 });
 
-/**
- * `/signout-callback`: leaves for `/` only once AuthKit reports no user.
- * Convex auth is not authoritative here: a token or backend failure can read
- * as signed out while the WorkOS session is still active.
- */
+/** `/signout-callback`: goes to `/` only once AuthKit reports no user. */
 export const SignOutCallbackPageNoDeps = Html.component({
   name: 'SignOutCallbackPage',
   model: Schema.Struct({ workos: WorkOSState, hasLeft: Schema.Boolean }),
@@ -27,20 +22,17 @@ export const SignOutCallbackPageNoDeps = Html.component({
   init: () => ({ workos: WorkOSState.Loading(), hasLeft: false }),
   update: {
     ChangedWorkOS: ($, { workos }) => {
-      const isSignedOut = workos._tag === 'SignedOut';
-      if (!isSignedOut || $.model.hasLeft) return $.evolve({ workos });
-
-      return $.set({ workos, hasLeft: true }).run(
-        AppNavigation.Landing.replace().pipe(Command.asNoop)
-      );
+      const shouldLeave = workos._tag === 'SignedOut' && !$.model.hasLeft;
+      return shouldLeave
+        ? $.set({ workos, hasLeft: true }).run(
+            AppNavigation.Landing.replace().pipe(Command.asNoop)
+          )
+        : $.evolve({ workos });
     },
   },
   subscriptions: () => [
-    Subscription.make(
-      'session',
-      Stream.map(Session.stateChanges, (session) =>
-        SignOutCallbackPageMessage.ChangedWorkOS({ workos: session.workos })
-      )
+    Session.subscription(({ workos }) =>
+      SignOutCallbackPageMessage.ChangedWorkOS({ workos })
     ),
   ],
   view: (h, model) => {
@@ -94,6 +86,4 @@ export const SignOutCallbackPageNoDeps = Html.component({
   },
 });
 
-export const SignOutCallbackPage = SignOutCallbackPageNoDeps.pipe(
-  Component.provide(Router.Replace.layer)
-);
+export const SignOutCallbackPage = SignOutCallbackPageNoDeps;

@@ -1,7 +1,6 @@
-import * as Effect from 'effect/Effect';
-import * as Predicate from 'effect/Predicate';
-import * as Random from 'effect/Random';
-import type { Toaster } from 'effect/ui/kit';
+import { WebSocketClient } from '@confect/js';
+import { Effect, Predicate, Random, Result } from 'effect';
+import { Toaster } from 'effect/ui/kit';
 
 import {
   type UnitAccessError,
@@ -9,45 +8,21 @@ import {
 } from '#domain/UnitAccess';
 import type { CallFailed } from '#session/services/Confect';
 
-/**
- * The toast for a call that failed with no typed error: a server bug or a
- * lost connection. React left such a rejection unhandled outside Entrar; the
- * text follows Entrar's own fallback, "No pudimos entrar a la Unidad
- * residencial. Inténtalo de nuevo."
- */
 export const CALL_FAILED_MESSAGE =
   'No pudimos completar la acción. Inténtalo de nuevo.';
 
-/** What a toast says, as React's `toast.success`, `toast.error` and `toast.info` took it. */
 export interface ToastContent {
   readonly type: 'success' | 'error' | 'info';
   readonly title: string;
   readonly description?: string | undefined;
 }
 
-/**
- * Shows a toast through the root's `Toaster`, which outlives the component
- * that issued the Command. Every toast gets its own id, so toasts stack as
- * Sonner's did.
- */
-export const showToast = (
-  toaster: Toaster['Service'],
-  content: ToastContent
-): Effect.Effect<void> =>
-  Effect.flatMap(
-    Effect.map(Random.nextInt, (n) => `toast-${n}`),
-    (id) =>
-      toaster.add({
-        id,
-        type: content.type,
-        title: content.title,
-        ...(Predicate.isUndefined(content.description)
-          ? {}
-          : { description: content.description }),
-      })
+/** Unique ids let concurrent notifications stack in the root provider. */
+export const showToast = (toaster: Toaster['Service'], content: ToastContent) =>
+  Effect.flatMap(Random.nextInt, (n) =>
+    toaster.add({ ...content, id: `toast-${n}` })
   );
 
-/** The toast for a failed call: the typed error's text, as React showed it, or the generic one. */
 export const failureToast = (
   error: UnitAccessError | CallFailed
 ): ToastContent => ({
@@ -57,3 +32,37 @@ export const failureToast = (
       ? CALL_FAILED_MESSAGE
       : formatUnitAccessError(error),
 });
+
+/** Post the result even if a live update unmounts the submitting component. */
+export const toastedMutation = <Args, A>(
+  run: (
+    args: Args
+  ) => Effect.Effect<
+    A,
+    UnitAccessError | CallFailed,
+    WebSocketClient.WebSocketClient
+  >,
+  title: string | ((args: Args, value: A) => string)
+) =>
+  Effect.gen(function* () {
+    const client = yield* WebSocketClient.WebSocketClient;
+    const toaster = yield* Toaster;
+    return (args: Args) =>
+      run(args).pipe(
+        Effect.provideService(WebSocketClient.WebSocketClient, client),
+        Effect.result,
+        Effect.flatMap((result) => {
+          const ok = Result.isSuccess(result);
+          const toast: ToastContent = ok
+            ? {
+                type: 'success',
+                title: Predicate.isString(title)
+                  ? title
+                  : title(args, result.success),
+              }
+            : failureToast(result.failure);
+          return Effect.as(showToast(toaster, toast), ok);
+        }),
+        Effect.uninterruptible
+      );
+  });

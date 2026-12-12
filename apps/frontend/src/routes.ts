@@ -1,17 +1,9 @@
-import * as Effect from 'effect/Effect';
-import * as Schema from 'effect/Schema';
+import { Schema } from 'effect';
 import { Command, Route, Router } from 'effect/ui';
 
 /**
- * Every URL the app answers, as the React app's TanStack routes had them.
- * `/signin`, `/signup`, `/callback`, `/signout` and `/signout-callback` are
- * fixed: WorkOS is configured with the last two. `returnTo` stays a plain
- * string here; pages accept it only when `isSafeReturnTo`, else `/app`.
- *
- * - `SignOut`, `AppHome` and `Profile` need a session: the root sends an
- *   anonymous visitor to `/signin?returnTo=<this URL>`.
- * - `/sandbox/default-error` exists only in development; production sends it
- *   to `/`.
+ * Every URL the app answers. `/signin`, `/signup`, `/callback`, `/signout` and
+ * `/signout-callback` are fixed (WorkOS is configured with the last two).
  */
 export const AppRoute = Route.union({
   Landing: Route.make('/'),
@@ -21,9 +13,6 @@ export const AppRoute = Route.union({
   SignUp: Route.make('/signup', {
     search: { returnTo: Schema.optional(Schema.String) },
   }),
-  // WorkOS echoes the sign-in `state` here as JSON. AuthKit strips `code`
-  // and `state` from the address bar after the exchange; the route keeps
-  // what it parsed at mount.
   Callback: Route.make('/callback', {
     search: { state: Schema.optional(Schema.String) },
   }),
@@ -36,19 +25,27 @@ export const AppRoute = Route.union({
 });
 export type AppRoute = typeof AppRoute.Type;
 
-/** Navigation Commands for the app's routes, as `AppNavigation.<Tag>.push()`. */
 export const AppNavigation = Router.navigable(AppRoute);
 
-/** Routes that need a session: the root's gate guards them. */
-export const isProtectedRoute = (route: AppRoute): boolean =>
-  route._tag === 'SignOut' ||
-  route._tag === 'AppHome' ||
-  route._tag === 'Profile';
+export const ProtectedRoute = AppRoute.subset([
+  'SignOut',
+  'AppHome',
+  'Profile',
+]);
+export const PublicRoute = AppRoute.subset([
+  'Landing',
+  'SignIn',
+  'SignUp',
+  'Callback',
+  'SignOutCallback',
+  'SandboxDefaultError',
+  'NotFound',
+]);
 
-/**
- * Navigates to an app URL given as text, such as a `returnTo`. Map the
- * outcome with `Command.asNoop`: the root follows the route change.
- */
+/** Routes that require an authenticated session. */
+export const isProtectedRoute = Schema.is(ProtectedRoute);
+
+/** Navigates to an app URL held as text, such as a `returnTo`. */
 export class NavigateToHref extends Command.Service<NavigateToHref>()(
   'app/NavigateToHref',
   {
@@ -57,8 +54,7 @@ export class NavigateToHref extends Command.Service<NavigateToHref>()(
   }
 ) {
   static readonly layer = this.toLayer(
-    Effect.map(
-      Router.Router,
+    Router.Router.useSync(
       (router) =>
         ({ href, replace }) =>
           router.navigate(href, { replace })

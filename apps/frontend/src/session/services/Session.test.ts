@@ -207,6 +207,34 @@ describe('Session', () => {
       })
   );
 
+  it.effect(
+    'updates profile details without resetting the authenticated binding',
+    () =>
+      Effect.gen(function* () {
+        const harness = makeHarness({ user: ana, organizationId: 'org_a' });
+        yield* Effect.gen(function* () {
+          yield* awaitState((state) => state.workos._tag === 'SignedIn');
+          yield* answer(harness.bindings[0], true);
+          yield* awaitState(isSessionAuthenticated);
+
+          harness.refresh({
+            user: {
+              ...ana,
+              firstName: 'Anita',
+              updatedAt: '2026-02-01T00:00:00.000Z',
+            },
+            organizationId: 'org_a',
+          });
+          const refreshed = yield* awaitState(
+            ({ workos }) =>
+              workos._tag === 'SignedIn' && workos.user.firstName === 'Anita'
+          );
+          assert.isTrue(isSessionAuthenticated(refreshed));
+          assert.strictEqual(harness.bindings.length, 1);
+        }).pipe(Effect.provide(harness.layer));
+      })
+  );
+
   it.effect('another user gets a new binding and a new session key', () =>
     Effect.gen(function* () {
       const harness = makeHarness({ user: ana, organizationId: 'org_a' });

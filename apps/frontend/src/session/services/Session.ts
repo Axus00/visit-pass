@@ -1,47 +1,26 @@
-/**
- * The page's one session: WorkOS AuthKit (`@workos-inc/authkit-js`) for the
- * identity and Organization, bound to the page's Confect `WebSocketClient` so
- * Convex runs every query and call with the current access token.
- *
- * It mirrors what `AuthKitProvider`, `ConvexProviderWithAuth` and
- * `useConvexAuthFromWorkOS` did in the React app:
- *
- * - AuthKit is `Loading` until its client initialises; `onRefresh` replaces
- *   the user and Organization unless nothing changed.
- * - Convex gets a new token fetcher whenever the user or Organization
- *   changes. Until Convex answers for it, `convexAuthenticated` is `null`, so
- *   the session is loading again during an Organization switch.
- * - The fetcher retries transient WorkOS refresh failures with backoff for up
- *   to two minutes, only while its session is still the current one, and
- *   answers `null` otherwise, which Convex reads as signed out.
- *
- * Closing the Layer disposes the AuthKit client and closes the connection.
- */
+/** WorkOS AuthKit session bound to the page's Confect `WebSocketClient`. */
 import { WebSocketClient } from '@confect/js';
 import { RefreshError, type User, createClient } from '@workos-inc/authkit-js';
-import * as Context from 'effect/Context';
-import * as Data from 'effect/Data';
-import * as Deferred from 'effect/Deferred';
-import * as Effect from 'effect/Effect';
-import * as Layer from 'effect/Layer';
-import * as Option from 'effect/Option';
-import * as Predicate from 'effect/Predicate';
-import * as Queue from 'effect/Queue';
-import * as Schedule from 'effect/Schedule';
-import * as Schema from 'effect/Schema';
-import * as Stream from 'effect/Stream';
-import * as SubscriptionRef from 'effect/SubscriptionRef';
+import {
+  Context,
+  Deferred,
+  Effect,
+  Layer,
+  Predicate,
+  Queue,
+  Schedule,
+  Schema,
+  Stream,
+  SubscriptionRef,
+} from 'effect';
+import { Subscription } from 'effect/ui';
 
 import {
   type SessionState,
-  type SessionUser,
   WorkOSState,
   initialSessionState,
 } from '#domain/Session';
 
-// AUTHKIT
-
-/** The AuthKit client methods the session uses, as authkit-js's `Client` has them. */
 export interface AuthKitClient {
   readonly signIn: (options: { readonly state: unknown }) => Promise<void>;
   readonly signUp: (options: { readonly state: unknown }) => Promise<void>;
@@ -56,27 +35,20 @@ export interface AuthKitClient {
   readonly dispose: () => void;
 }
 
-/** What AuthKit's `onRefresh` reports. */
 export interface AuthKitRefresh {
   readonly user: User;
   readonly organizationId?: string | undefined;
 }
 
-/**
- * Creates and initialises an AuthKit client that reports refreshes to
- * `onRefresh`. The live one is `createClient` from authkit-js; tests and the
- * screenshot fixture pass their own.
- */
 export type CreateAuthKitClient = (
   onRefresh: (refresh: AuthKitRefresh) => void
 ) => Promise<AuthKitClient>;
 
-/** The live AuthKit client for this page, as `AuthKitProvider` created it. */
+/** Creates the live AuthKit client for this page. */
 export const liveAuthKit =
   (options: {
     readonly clientId: string;
     readonly redirectUri: string;
-    /** Disposable preview hosts persist the session across reloads. */
     readonly devMode: boolean | undefined;
   }): CreateAuthKitClient =>
   (onRefresh) =>
@@ -88,58 +60,43 @@ export const liveAuthKit =
       onRefresh,
     });
 
-// ERRORS
-
-/** AuthKit could not switch the session to the Organization. */
+/** AuthKit could not switch the session to the requested Organization. */
 export class SwitchOrganizationFailed extends Schema.TaggedError<SwitchOrganizationFailed>()(
   'SwitchOrganizationFailed',
   { cause: Schema.Defect() }
 ) {}
 
-// SERVICE
+type ReturnToArg = { readonly returnTo: string };
 
-/**
- * The session as a service: its state now and on every change, and the
- * AuthKit actions. Signing in, up and out leave the page for WorkOS.
- */
+/** Reactive session state and WorkOS AuthKit actions. */
 export class Session extends Context.Service<
   Session,
   {
-    /** The current state, then every change. */
     readonly changes: Stream.Stream<SessionState>;
     readonly get: Effect.Effect<SessionState>;
-    /** Opens the AuthKit sign-in page; WorkOS echoes `returnTo` to `/callback`. */
-    readonly signIn: (options: {
-      readonly returnTo: string;
-    }) => Effect.Effect<void>;
-    /** Opens the AuthKit sign-up page; WorkOS echoes `returnTo` to `/callback`. */
-    readonly signUp: (options: {
-      readonly returnTo: string;
-    }) => Effect.Effect<void>;
-    /** Ends the WorkOS session and returns to `returnTo`, an absolute URL WorkOS allows. */
-    readonly signOut: (options: {
-      readonly returnTo: string;
-    }) => Effect.Effect<void>;
-    /** Switches the session's Organization; the new token reaches Convex before the session settles. */
+    readonly signIn: (options: ReturnToArg) => Effect.Effect<void>;
+    readonly signUp: (options: ReturnToArg) => Effect.Effect<void>;
+    readonly signOut: (options: ReturnToArg) => Effect.Effect<void>;
     readonly switchToOrganization: (
       organizationId: string
     ) => Effect.Effect<void, SwitchOrganizationFailed>;
   }
 >()('session/Session') {
-  /**
-   * The session over `authKit` and the `WebSocketClient` it requires. Provide
-   * it with `layerLive`, or with a fake client and AuthKit in tests.
-   */
-  /** The session's state now, then every change, for a component's Subscription. */
   static readonly stateChanges: Stream.Stream<SessionState, never, Session> =
     Stream.unwrap(Session.useSync((session) => session.changes));
+
+  /** Subscribes a component to `Session.stateChanges` under the `'session'` key. */
+  static readonly subscription = <Msg>(
+    toMessage: (session: SessionState) => Msg
+  ): Subscription.Subscription<Msg, Session> =>
+    Subscription.make('session', Stream.map(Session.stateChanges, toMessage));
 
   static readonly layer = (
     authKit: CreateAuthKitClient
   ): Layer.Layer<Session, never, WebSocketClient.WebSocketClient> =>
     Layer.effect(Session, makeSession(authKit));
 
-  /** The session and the page's Convex connection, both closed with the Layer. */
+  /** Provides both `Session` and the page's `WebSocketClient`. */
   static readonly layerLive = (options: {
     readonly convexUrl: string;
     readonly authKit: CreateAuthKitClient;
@@ -153,9 +110,6 @@ export class Session extends Context.Service<
     );
 }
 
-// IMPLEMENTATION
-
-/** Transient WorkOS refresh failures: retried, not treated as sign-outs. */
 const isTransientTokenError = (error: unknown) =>
   (error instanceof RefreshError && error.isTransient) ||
   error instanceof TypeError;
@@ -165,88 +119,21 @@ const transientTokenRetrySchedule = Schedule.min([
   Schedule.spaced('30 seconds'),
 ]).pipe(Schedule.jittered, Schedule.upTo({ duration: '2 minutes' }));
 
-type SessionEvent = Data.TaggedEnum<{
-  Refreshed: { readonly refresh: AuthKitRefresh };
-  Initialized: { readonly user: User | null };
-  InitializationFailed: {};
-  ConvexAnswered: {
-    readonly generation: number;
-    readonly isAuthenticated: boolean;
-  };
-}>;
-const SessionEvent = Data.taggedEnum<SessionEvent>();
-
-/** AuthKit's stored user can omit the nullable fields; they read as `null`. */
-const toSessionUser = (user: User): SessionUser => ({
-  id: user.id,
-  email: user.email,
-  firstName: user.firstName ?? null,
-  lastName: user.lastName ?? null,
-  profilePictureUrl: user.profilePictureUrl ?? null,
-  lastSignInAt: user.lastSignInAt ?? null,
-  updatedAt: user.updatedAt,
-});
-
-interface AuthKitSnapshot {
-  readonly isLoading: boolean;
-  readonly user: User | null;
-  readonly organizationId: string | null;
-}
-
-/** `isEquivalentWorkOSSession` from authkit-react, for the fields the app reads. */
-const isSameAuthKitSnapshot = (a: AuthKitSnapshot, b: AuthKitSnapshot) =>
-  a.isLoading === b.isLoading &&
-  a.user?.id === b.user?.id &&
-  a.user?.updatedAt === b.user?.updatedAt &&
-  a.organizationId === b.organizationId;
-
-const workosStateOf = (snapshot: AuthKitSnapshot): WorkOSState => {
-  if (snapshot.isLoading) return WorkOSState.Loading();
-  if (Predicate.isNull(snapshot.user)) return WorkOSState.SignedOut();
-  return WorkOSState.SignedIn({
-    user: toSessionUser(snapshot.user),
-    organizationId: snapshot.organizationId,
-  });
-};
-
-/** Which Convex auth the snapshot needs: none yet, signed out, or a user and Organization. */
-const bindingKeyOf = (snapshot: AuthKitSnapshot): string => {
-  if (snapshot.isLoading) return 'loading';
-  if (Predicate.isNull(snapshot.user)) return 'signed-out';
-  return `${snapshot.user.id}:${snapshot.organizationId ?? ''}`;
-};
-
 const makeSession = Effect.fnUntraced(function* (
   createAuthKit: CreateAuthKitClient
 ) {
   const convex = yield* WebSocketClient.WebSocketClient;
   const state = yield* SubscriptionRef.make(initialSessionState);
-  const events = yield* Queue.unbounded<SessionEvent>();
-  const client = yield* Deferred.make<Option.Option<AuthKitClient>>();
+  const events = yield* Queue.unbounded<Effect.Effect<void>>();
+  const client = yield* Deferred.make<AuthKitClient | null>();
 
-  // The binding's state lives in one fiber, which handles every event in order.
-  const machine = {
-    snapshot: {
-      isLoading: true,
-      user: null,
-      organizationId: null,
-    } as AuthKitSnapshot,
-    convexAuthenticated: null as boolean | null,
-    bindingKey: 'loading',
-    isBound: false,
-    generation: 0,
-  };
+  // Only the queue consumer advances the binding. A late Convex answer must
+  // never authenticate a newer account or organization.
+  const binding = { generation: 0, organizationId: null as string | null };
 
-  const withClient = <A, E>(
-    f: (client: AuthKitClient) => Effect.Effect<A, E>
-  ): Effect.Effect<Option.Option<A>, E> =>
-    Deferred.await(client).pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Effect.succeedNone,
-          onSome: (live) => Effect.asSome(f(live)),
-        })
-      )
+  const withClient = <A, E>(f: (live: AuthKitClient) => Effect.Effect<A, E>) =>
+    Effect.flatMap(Deferred.await(client), (live) =>
+      Predicate.isNull(live) ? Effect.succeed(null) : f(live)
     );
 
   const fetchToken =
@@ -259,95 +146,93 @@ const makeSession = Effect.fnUntraced(function* (
             : live.getAccessToken()
         ).pipe(
           Effect.retry({
-            // Stop retrying for a session that has been replaced.
             while: (error) =>
-              machine.generation === generation &&
+              binding.generation === generation &&
               isTransientTokenError(error.cause),
             schedule: transientTokenRetrySchedule,
           })
         )
-      ).pipe(
-        Effect.map(Option.getOrNull),
-        // Convex expects `null` on token failure.
-        Effect.orElseSucceed(() => null)
-      );
+      ).pipe(Effect.orElseSucceed(() => null));
 
-  const rebind = Effect.gen(function* () {
-    const key = bindingKeyOf(machine.snapshot);
-    if (key === machine.bindingKey) return;
-
-    const wasBound = machine.isBound;
-    machine.bindingKey = key;
-    machine.generation += 1;
-    machine.isBound = false;
-    machine.convexAuthenticated = key === 'signed-out' ? false : null;
-
-    if (key === 'signed-out') {
-      // Clears the old token: Convex reads a `null` token as signed out.
-      if (wasBound) yield* convex.setAuth(() => Effect.succeed(null));
-      return;
-    }
-    if (key === 'loading') return;
-
-    const generation = machine.generation;
-    machine.isBound = true;
-    yield* convex.setAuth(fetchToken(generation), (isAuthenticated) =>
-      Queue.offer(
-        events,
-        SessionEvent.ConvexAnswered({ generation, isAuthenticated })
-      ).pipe(Effect.asVoid)
-    );
+  const onConvexAnswered = Effect.fnUntraced(function* (
+    generation: number,
+    convexAuthenticated: boolean
+  ) {
+    if (generation !== binding.generation) return;
+    const current = yield* SubscriptionRef.get(state);
+    if (current.convexAuthenticated === convexAuthenticated) return;
+    yield* SubscriptionRef.set(state, { ...current, convexAuthenticated });
   });
 
-  const handle = (event: SessionEvent) =>
-    Effect.gen(function* () {
-      const next: AuthKitSnapshot = SessionEvent.$match(event, {
-        Refreshed: ({ refresh }) => ({
-          ...machine.snapshot,
-          user: refresh.user,
-          organizationId: refresh.organizationId ?? null,
-        }),
-        Initialized: ({ user }) => ({
-          ...machine.snapshot,
-          isLoading: false,
-          user,
-        }),
-        InitializationFailed: () => ({
-          ...machine.snapshot,
-          isLoading: false,
-          user: null,
-        }),
-        ConvexAnswered: () => machine.snapshot,
+  const applyUser = Effect.fnUntraced(function* (
+    user: User | null,
+    refreshedOrg?: string | null
+  ) {
+    const current = yield* SubscriptionRef.get(state);
+    const previous = current.workos;
+    // AuthKit can refresh before createClient returns the authoritative user.
+    if (Predicate.isNotUndefined(refreshedOrg)) {
+      binding.organizationId = refreshedOrg;
+      if (previous._tag === 'Loading') return;
+    }
+    if (Predicate.isNull(user)) {
+      binding.generation++;
+      if (previous._tag === 'SignedIn')
+        yield* convex.setAuth(() => Effect.succeed(null));
+      return yield* SubscriptionRef.set(state, {
+        workos: WorkOSState.SignedOut(),
+        convexAuthenticated: false,
       });
-      const isCurrentAnswer =
-        event._tag === 'ConvexAnswered' &&
-        event.generation === machine.generation;
-      if (isCurrentAnswer) machine.convexAuthenticated = event.isAuthenticated;
-      if (!isSameAuthKitSnapshot(machine.snapshot, next)) {
-        machine.snapshot = next;
-      }
-      yield* rebind;
-      yield* SubscriptionRef.set(state, {
-        workos: workosStateOf(machine.snapshot),
-        convexAuthenticated: machine.convexAuthenticated,
-      });
+    }
+
+    const organizationId = binding.organizationId;
+    const sameBinding =
+      previous._tag === 'SignedIn' &&
+      previous.user.id === user.id &&
+      previous.organizationId === organizationId;
+    const unchanged = sameBinding && previous.user.updatedAt === user.updatedAt;
+    if (unchanged) return;
+    const workos = WorkOSState.SignedIn({
+      organizationId,
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName ?? null,
+        lastName: user.lastName ?? null,
+        profilePictureUrl: user.profilePictureUrl ?? null,
+        lastSignInAt: user.lastSignInAt ?? null,
+        updatedAt: user.updatedAt,
+      },
     });
+    if (sameBinding)
+      return yield* SubscriptionRef.set(state, { ...current, workos });
+
+    const generation = ++binding.generation;
+    yield* convex.setAuth(fetchToken(generation), (authenticated) =>
+      Queue.offer(events, onConvexAnswered(generation, authenticated)).pipe(
+        Effect.asVoid
+      )
+    );
+    yield* SubscriptionRef.set(state, { workos, convexAuthenticated: null });
+  });
 
   yield* Stream.fromQueue(events).pipe(
-    Stream.runForEach(handle),
+    Stream.runForEach((step) => step),
     Effect.tapCause((cause) =>
       Effect.logError('The session stopped following AuthKit', cause)
     ),
     Effect.forkScoped
   );
 
-  // The client initialises in the background, so the page renders `Loading`
-  // at once. Acquiring is uninterruptible: a Layer closed mid-initialisation
-  // waits for the client and then disposes it.
+  // Acquires in the background so the page renders `Loading` immediately;
+  // uninterruptible acquisition ensures a closed Layer waits and disposes it.
   yield* Effect.acquireRelease(
     Effect.tryPromise(() =>
       createAuthKit((refresh) => {
-        Queue.offerUnsafe(events, SessionEvent.Refreshed({ refresh }));
+        Queue.offerUnsafe(
+          events,
+          applyUser(refresh.user, refresh.organizationId ?? null)
+        );
       })
     ),
     (live) => Effect.sync(() => live.dispose())
@@ -355,59 +240,35 @@ const makeSession = Effect.fnUntraced(function* (
     Effect.matchEffect({
       onFailure: (error) =>
         Effect.logError('AuthKit failed to initialise', error.cause).pipe(
-          Effect.andThen(Deferred.succeed(client, Option.none())),
-          Effect.andThen(
-            Queue.offer(events, SessionEvent.InitializationFailed())
-          )
+          Effect.andThen(Deferred.succeed(client, null)),
+          Effect.andThen(Queue.offer(events, applyUser(null)))
         ),
       onSuccess: (live) =>
-        Deferred.succeed(client, Option.some(live)).pipe(
-          Effect.andThen(
-            Queue.offer(
-              events,
-              SessionEvent.Initialized({ user: live.getUser() })
-            )
-          )
+        Deferred.succeed(client, live).pipe(
+          Effect.andThen(Queue.offer(events, applyUser(live.getUser())))
         ),
     }),
     Effect.forkScoped
   );
 
-  // Deduplicated: an unchanged state is not published again.
-  const changes = SubscriptionRef.changes(state).pipe(
-    Stream.changesWith(
-      (a, b) =>
-        a.convexAuthenticated === b.convexAuthenticated &&
-        a.workos._tag === b.workos._tag &&
-        (a.workos._tag !== 'SignedIn' ||
-          (b.workos._tag === 'SignedIn' &&
-            a.workos.user.id === b.workos.user.id &&
-            a.workos.user.updatedAt === b.workos.user.updatedAt &&
-            a.workos.organizationId === b.workos.organizationId))
-    )
-  );
+  const openHosted = (method: 'signIn' | 'signUp') =>
+    Effect.fnUntraced(function* ({ returnTo }: ReturnToArg) {
+      const live = yield* Deferred.await(client);
+      if (Predicate.isNull(live)) return;
+      yield* Effect.tryPromise(() =>
+        live[method]({ state: { returnTo } })
+      ).pipe(
+        Effect.catch((error) =>
+          Effect.logError('AuthKit could not open its page', error.cause)
+        )
+      );
+    });
 
   return Session.of({
-    changes,
+    changes: SubscriptionRef.changes(state),
     get: SubscriptionRef.get(state),
-    signIn: ({ returnTo }) =>
-      withClient((live) =>
-        Effect.tryPromise(() => live.signIn({ state: { returnTo } }))
-      ).pipe(
-        Effect.catch((error) =>
-          Effect.logError('AuthKit could not open its page', error.cause)
-        ),
-        Effect.asVoid
-      ),
-    signUp: ({ returnTo }) =>
-      withClient((live) =>
-        Effect.tryPromise(() => live.signUp({ state: { returnTo } }))
-      ).pipe(
-        Effect.catch((error) =>
-          Effect.logError('AuthKit could not open its page', error.cause)
-        ),
-        Effect.asVoid
-      ),
+    signIn: openHosted('signIn'),
+    signUp: openHosted('signUp'),
     signOut: ({ returnTo }) =>
       withClient((live) => Effect.sync(() => live.signOut({ returnTo }))).pipe(
         Effect.asVoid
