@@ -6,6 +6,7 @@ import {
   Label,
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -14,6 +15,7 @@ import {
 /** A labelled single-choice select over a closed list of options. */
 export function OptionSelect<Value extends string>({
   label,
+  hideLabel = false,
   value,
   options,
   onValueChange,
@@ -22,6 +24,7 @@ export function OptionSelect<Value extends string>({
   error,
 }: {
   label: string;
+  hideLabel?: boolean;
   value: Value | null;
   options: ReadonlyArray<{ readonly value: Value; readonly label: string }>;
   onValueChange: (value: Value) => void;
@@ -33,7 +36,9 @@ export function OptionSelect<Value extends string>({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} className={hideLabel ? 'sr-only' : undefined}>
+        {label}
+      </Label>
       <Select
         items={options}
         value={value}
@@ -48,11 +53,13 @@ export function OptionSelect<Value extends string>({
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
+          <SelectGroup>
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
         </SelectContent>
       </Select>
       {error ? <p className="text-xs text-destructive">{error}</p> : null}

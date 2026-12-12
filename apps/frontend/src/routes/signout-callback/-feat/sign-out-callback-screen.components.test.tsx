@@ -62,10 +62,10 @@ function renderScreen(stubs: FrontendStubs) {
 }
 
 const findFailureHeading = () =>
-  screen.findByRole('heading', { name: /sign-out did not complete/i });
+  screen.findByRole('heading', { name: /no se pudo cerrar la sesión/i });
 
 const queryFailureHeading = () =>
-  screen.queryByRole('heading', { name: /sign-out did not complete/i });
+  screen.queryByRole('heading', { name: /no se pudo cerrar la sesión/i });
 
 let stubs: FrontendStubs;
 
@@ -82,7 +82,7 @@ describe('SignOutCallbackScreen', () => {
 
     const { router } = renderScreen(stubs);
 
-    expect(await screen.findByText('Signing you out')).toBeDefined();
+    expect(await screen.findByText('Cerrando sesión')).toBeDefined();
     expect(router.state.location.pathname).toBe('/signout-callback');
     expect(queryFailureHeading()).toBeNull();
   });
@@ -102,10 +102,10 @@ describe('SignOutCallbackScreen', () => {
 
     expect(await findFailureHeading()).toBeDefined();
     expect(router.state.location.pathname).toBe('/signout-callback');
-    expect(screen.queryByText('Signing you out')).toBeNull();
+    expect(screen.queryByText('Cerrando sesión')).toBeNull();
 
     const retryLink = screen.getByRole('link', {
-      name: /try signing out again/i,
+      name: /volver a cerrar sesión/i,
     });
     expect(retryLink.getAttribute('href')).toBe('/signout');
   });

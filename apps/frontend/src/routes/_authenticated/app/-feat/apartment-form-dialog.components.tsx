@@ -18,18 +18,19 @@ import {
 } from './unit-access.models';
 
 /**
- * Creates an Apartamento, or renames `apartment` when one is given. Key it by
- * the Apartamento so the form starts from the right values.
+ * Creates an Apartamento in the selected group or renames an existing one.
  */
 export function ApartmentFormDialog({
   open,
   onOpenChange,
   apartment,
+  defaultGrouping,
   groupingWord,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   apartment: Apartment | null;
+  defaultGrouping: string;
   groupingWord: GroupingWord;
 }) {
   const create = useMutation(refs.public.apartments.create);
@@ -40,7 +41,7 @@ export function ApartmentFormDialog({
 
   const form = Forms.useAppForm({
     defaultValues: {
-      grouping: apartment?.grouping ?? '',
+      grouping: defaultGrouping,
       number: apartment?.number ?? '',
     },
     onSubmit: async ({ value, formApi }) => {
@@ -77,7 +78,9 @@ export function ApartmentFormDialog({
           ? 'Un Apartamento se identifica por su Agrupación y su número.'
           : 'Un Apartamento se identifica por su número.'
       }
-      onSubmit={() => void form.handleSubmit()}
+      onSubmit={() => {
+        if (!form.state.isSubmitting) void form.handleSubmit();
+      }}
       actions={
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => (
@@ -85,19 +88,20 @@ export function ApartmentFormDialog({
               <Button
                 type="button"
                 variant="outline"
+                disabled={isSubmitting}
                 onClick={() => onOpenChange(false)}
               >
                 Cancelar
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                Guardar
+                {isRenaming ? 'Guardar cambios' : 'Agregar'}
               </Button>
             </>
           )}
         </form.Subscribe>
       }
     >
-      <div className="flex flex-col gap-4 py-2">
+      <div className="flex flex-col gap-4 pb-1">
         {hasGroupings ? (
           <form.AppField
             name="grouping"
@@ -111,6 +115,7 @@ export function ApartmentFormDialog({
             {(field) => (
               <field.InputField
                 label={formatGroupingWord(groupingWord)}
+                placeholder="1, A, Norte"
                 maxLength={ApartmentsShared.GROUPING_MAX_LENGTH}
                 autoComplete="off"
                 required
@@ -130,6 +135,7 @@ export function ApartmentFormDialog({
           {(field) => (
             <field.InputField
               label="Número"
+              placeholder="101"
               maxLength={ApartmentsShared.NUMBER_MAX_LENGTH}
               autoComplete="off"
               required

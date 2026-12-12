@@ -83,6 +83,9 @@ let stubs: FrontendStubs;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubGlobal('matchMedia', () =>
+    Object.assign(new EventTarget(), { matches: false })
+  );
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
   stubs = installFrontendStubs();
   stubs.signIn({ userId: 'user_a' });
@@ -214,6 +217,8 @@ describe('UnitAccessScreen', () => {
     expect(screen.getByRole('heading', { name: 'Altos' })).toBeDefined();
     expect(screen.getByText('Residente · Torre 3 · Apto 501')).toBeDefined();
     expect(screen.queryByRole('tab', { name: 'Membresías' })).toBeNull();
+    expect(stubs.queryArgsFor(refs.public.memberships.list)).toEqual([]);
+    expect(stubs.queryArgsFor(refs.public.apartments.list)).toEqual([]);
     expect(stubs.action).not.toHaveBeenCalled();
   });
 
@@ -227,10 +232,47 @@ describe('UnitAccessScreen', () => {
     expect(screen.getByRole('tab', { name: 'Apartamentos' })).toBeDefined();
   });
 
+  it('keeps expired invitations and deactivated apartments out of Inicio while retaining their history', async () => {
+    stubs.signIn({ userId: 'user_a', organizationId: 'org_Altos' });
+    setAccess(stubs, { units: [unit('Altos', ['administrator'])] });
+    stubs.setQuery(
+      refs.public.memberships.list,
+      QueryResult.succeed([
+        {
+          ...invitation(NOW - DAY_MS),
+          name: 'Rosa',
+          status: 'pending',
+          invitationDelivery: 'skipped',
+        },
+        {
+          ...invitation(NOW + DAY_MS),
+          _id: 'another',
+          name: 'Luis',
+          status: 'pending',
+          invitationDelivery: 'sent',
+        },
+      ]) as never
+    );
+    stubs.setQuery(
+      refs.public.apartments.list,
+      QueryResult.succeed([
+        { _id: 'old', grouping: null, number: '102', deactivatedAt: 1 },
+        { _id: 'current', grouping: null, number: '103' },
+      ]) as never
+    );
+    renderScreen();
+    expect(screen.queryByText('Rosa')).toBeNull();
+    expect(screen.getByText('Luis')).toBeDefined();
+    expect(screen.queryByText('Apto 102')).toBeNull();
+    expect(screen.getByText('Apto 103')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todas' }));
+    expect(await screen.findByText('Rosa')).toBeDefined();
+    expect(screen.getByText('Caducada')).toBeDefined();
+  });
+
   it('withdraws a pending Invitación only after confirmation', async () => {
     stubs.signIn({ userId: 'user_a', organizationId: 'org_Altos' });
     setAccess(stubs, { units: [unit('Altos', ['administrator'])] });
-    vi.stubGlobal('matchMedia', () => new EventTarget());
     const pending = {
       ...invitation(NOW + DAY_MS),
       status: 'pending',
@@ -245,6 +287,7 @@ describe('UnitAccessScreen', () => {
     stubs.mutation.mockResolvedValue(Result.succeed(null));
     renderScreen();
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Membresías' }));
     const withdraw = screen.getByRole('button', { name: 'Retirar' });
     fireEvent.click(withdraw);
     fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));

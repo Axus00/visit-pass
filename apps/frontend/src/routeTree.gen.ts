@@ -20,6 +20,7 @@ import { Route as AuthPublicSignupIndexRouteImport } from './routes/_auth-public
 import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticated/app/index'
 import { Route as AuthenticatedSignoutIndexRouteImport } from './routes/_authenticated/signout/index'
 import { Route as SandboxDefaultErrorIndexRouteImport } from './routes/sandbox/default-error/index'
+import { Route as AuthenticatedAppPerfilIndexRouteImport } from './routes/_authenticated/app/perfil/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -76,6 +77,12 @@ const SandboxDefaultErrorIndexRoute =
     path: '/default-error/',
     getParentRoute: () => SandboxRouteRoute,
   } as any)
+const AuthenticatedAppPerfilIndexRoute =
+  AuthenticatedAppPerfilIndexRouteImport.update({
+    id: '/app/perfil/',
+    path: '/app/perfil/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/app/': typeof AuthenticatedAppIndexRoute
   '/signout/': typeof AuthenticatedSignoutIndexRoute
   '/sandbox/default-error/': typeof SandboxDefaultErrorIndexRoute
+  '/app/perfil/': typeof AuthenticatedAppPerfilIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -98,6 +106,7 @@ export interface FileRoutesByTo {
   '/app': typeof AuthenticatedAppIndexRoute
   '/signout': typeof AuthenticatedSignoutIndexRoute
   '/sandbox/default-error': typeof SandboxDefaultErrorIndexRoute
+  '/app/perfil': typeof AuthenticatedAppPerfilIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -112,6 +121,7 @@ export interface FileRoutesById {
   '/_authenticated/app/': typeof AuthenticatedAppIndexRoute
   '/_authenticated/signout/': typeof AuthenticatedSignoutIndexRoute
   '/sandbox/default-error/': typeof SandboxDefaultErrorIndexRoute
+  '/_authenticated/app/perfil/': typeof AuthenticatedAppPerfilIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
     | '/app/'
     | '/signout/'
     | '/sandbox/default-error/'
+    | '/app/perfil/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -136,6 +147,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/signout'
     | '/sandbox/default-error'
+    | '/app/perfil'
   id:
     | '__root__'
     | '/'
@@ -149,6 +161,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/'
     | '/_authenticated/signout/'
     | '/sandbox/default-error/'
+    | '/_authenticated/app/perfil/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -239,6 +252,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SandboxDefaultErrorIndexRouteImport
       parentRoute: typeof SandboxRouteRoute
     }
+    '/_authenticated/app/perfil/': {
+      id: '/_authenticated/app/perfil/'
+      path: '/app/perfil'
+      fullPath: '/app/perfil/'
+      preLoaderRoute: typeof AuthenticatedAppPerfilIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -259,11 +279,13 @@ const AuthPublicRouteRouteWithChildren = AuthPublicRouteRoute._addFileChildren(
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAppIndexRoute: typeof AuthenticatedAppIndexRoute
   AuthenticatedSignoutIndexRoute: typeof AuthenticatedSignoutIndexRoute
+  AuthenticatedAppPerfilIndexRoute: typeof AuthenticatedAppPerfilIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAppIndexRoute: AuthenticatedAppIndexRoute,
   AuthenticatedSignoutIndexRoute: AuthenticatedSignoutIndexRoute,
+  AuthenticatedAppPerfilIndexRoute: AuthenticatedAppPerfilIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

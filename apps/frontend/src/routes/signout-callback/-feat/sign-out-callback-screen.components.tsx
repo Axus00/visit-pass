@@ -31,7 +31,7 @@ export function SignOutCallbackScreen() {
   }, [isSignedOut, navigate]);
 
   if (!hasSignOutFailed)
-    return <CommonUI.GlobalSpinner message="Signing you out" />;
+    return <CommonUI.GlobalSpinner message="Cerrando sesión" />;
 
   return (
     <main className="fixed inset-0 z-50 grid min-h-dvh place-items-center overflow-hidden bg-background px-6 text-foreground">
@@ -49,16 +49,15 @@ export function SignOutCallbackScreen() {
         </div>
         <div className="space-y-3">
           <h1 id="sign-out-failed-title" className="text-lg tracking-tight">
-            Sign-out did not complete
+            No se pudo cerrar la sesión
           </h1>
           <p className="leading-6 text-balance text-muted-foreground">
-            You are still signed in, so we kept you here instead of sending you
-            away as though the session had ended.
+            Tu sesión sigue activa. Intenta cerrarla de nuevo antes de salir.
           </p>
         </div>
         <CommonUI.NavLinkButton to="/signout" variant="default" size="lg">
           <RefreshCw aria-hidden="true" />
-          Try signing out again
+          Volver a cerrar sesión
         </CommonUI.NavLinkButton>
       </section>
     </main>

@@ -2,19 +2,11 @@ import { useState } from 'react';
 
 import { useMutation } from '@confect/react';
 import * as Result from 'effect/Result';
+import { Check, MailOpen, X } from 'lucide-react';
 
 import refs from '@repo/backend/refs';
 import * as MembershipsShared from '@repo/backend/shared/memberships';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  toast,
-} from '@repo/ui';
+import { Badge, Button, Card, toast } from '@repo/ui';
 
 import {
   type PendingInvitation,
@@ -84,28 +76,37 @@ function PendingInvitationCard({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">
-          Te invitaron a {residentialUnit.name} como{' '}
-          {formatRoleWithApartment(invitation, residentialUnit.groupingWord)}
-        </CardTitle>
-      </CardHeader>
-      {isExpired ? (
-        <CardContent className="flex flex-col gap-2 text-sm text-muted-foreground">
-          <Badge variant="outline">Caducada</Badge>
-          <p>
-            Esta Invitación caducó. Pide a la administración de la unidad que la
-            reenvíe.
-          </p>
-        </CardContent>
-      ) : null}
-      <CardFooter className="flex-wrap justify-end gap-2">
+    <Card className="flex-col gap-4 p-5 sm:flex-row sm:items-center">
+      <div className="flex min-w-0 flex-1 items-start gap-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-secondary text-primary">
+          <MailOpen className="size-6" aria-hidden="true" />
+        </span>
+        <div className="flex min-w-0 flex-col gap-1">
+          {isExpired ? (
+            <Badge variant="outline">Caducada</Badge>
+          ) : (
+            <p className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+              Invitación pendiente
+            </p>
+          )}
+          <h2 className="text-base font-semibold wrap-anywhere">
+            Te invitaron a {residentialUnit.name} como{' '}
+            {formatRoleWithApartment(invitation, residentialUnit.groupingWord)}
+          </h2>
+          {isExpired ? (
+            <p className="text-sm text-muted-foreground">
+              Pide a la administración de la unidad que reenvíe esta Invitación.
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           variant="outline"
           disabled={isAnswering}
           onClick={() => void rejectInvitation()}
         >
+          <X aria-hidden="true" />
           No soy yo
         </Button>
         {isExpired ? null : (
@@ -113,10 +114,11 @@ function PendingInvitationCard({
             disabled={isAnswering}
             onClick={() => void acceptInvitation()}
           >
+            <Check aria-hidden="true" />
             Aceptar
           </Button>
         )}
-      </CardFooter>
+      </div>
     </Card>
   );
 }

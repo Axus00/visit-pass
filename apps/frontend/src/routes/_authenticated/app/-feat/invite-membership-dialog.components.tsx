@@ -42,6 +42,15 @@ const ROLE_OPTIONS = MembershipsShared.ROLES.map((role) => ({
   label: formatRole(role),
 }));
 
+const ROLE_HINTS = {
+  resident:
+    'Elige el Apartamento del Residente. El Tipo de ocupación no cambia sus permisos.',
+  gatekeeper:
+    'El Portero pertenece a la Unidad residencial y no necesita un Apartamento.',
+  administrator:
+    'El Administrador tiene los mismos permisos que tú en esta Unidad residencial.',
+} satisfies Record<Role, string>;
+
 /** Creates a Membresía pendiente; only a Residente takes Apartamento and Tipo de ocupación. */
 export function InviteMembershipDialog({
   open,
@@ -93,12 +102,17 @@ export function InviteMembershipDialog({
     },
   });
 
+  const close = () => {
+    form.reset();
+    onOpenChange(false);
+  };
+
   return (
     <CommonUI.FormDialog
       open={open}
-      onOpenChange={onOpenChange}
-      title="Invitar"
-      description="La persona recibe una Invitación en su correo y debe aceptarla para activar su Membresía."
+      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
+      title="Invitar persona"
+      description="Usa el correo con el que la persona iniciará sesión. Para activar su Membresía, deberá aceptar la Invitación en la app."
       onSubmit={() => void form.handleSubmit()}
       actions={
         <form.Subscribe selector={(state) => state.isSubmitting}>
@@ -107,7 +121,8 @@ export function InviteMembershipDialog({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                onClick={close}
+                disabled={isSubmitting}
               >
                 Cancelar
               </Button>
@@ -119,25 +134,7 @@ export function InviteMembershipDialog({
         </form.Subscribe>
       }
     >
-      <div className="flex flex-col gap-4 py-2">
-        <form.AppField
-          name="name"
-          validators={{
-            onSubmit: validateWith(
-              MembershipsShared.InviteMembershipDto.fields.name,
-              'Escribe el nombre.'
-            ),
-          }}
-        >
-          {(field) => (
-            <field.InputField
-              label="Nombre"
-              maxLength={MembershipsShared.NAME_MAX_LENGTH}
-              autoComplete="off"
-              required
-            />
-          )}
-        </form.AppField>
+      <div className="flex flex-col gap-4 pb-1">
         <form.AppField
           name="email"
           validators={{
@@ -150,10 +147,31 @@ export function InviteMembershipDialog({
           {(field) => (
             <field.InputField
               label="Correo"
+              autoFocus
+              placeholder="nombre@correo.com"
               type="email"
               inputMode="email"
               autoComplete="off"
               autoCapitalize="none"
+              required
+            />
+          )}
+        </form.AppField>
+        <form.AppField
+          name="name"
+          validators={{
+            onSubmit: validateWith(
+              MembershipsShared.InviteMembershipDto.fields.name,
+              'Escribe el nombre.'
+            ),
+          }}
+        >
+          {(field) => (
+            <field.InputField
+              label="Nombre"
+              placeholder="Nombre y apellido"
+              maxLength={MembershipsShared.NAME_MAX_LENGTH}
+              autoComplete="off"
               required
             />
           )}
@@ -164,7 +182,7 @@ export function InviteMembershipDialog({
         <form.Subscribe selector={(state) => state.values.role === 'resident'}>
           {(isResident) =>
             isResident ? (
-              <>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <form.AppField
                   name="apartmentId"
                   validators={{
@@ -200,9 +218,16 @@ export function InviteMembershipDialog({
                     />
                   )}
                 </form.AppField>
-              </>
+              </div>
             ) : null
           }
+        </form.Subscribe>
+        <form.Subscribe selector={(state) => state.values.role}>
+          {(role) => (
+            <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+              {ROLE_HINTS[role]}
+            </p>
+          )}
         </form.Subscribe>
       </div>
     </CommonUI.FormDialog>

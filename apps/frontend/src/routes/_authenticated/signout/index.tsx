@@ -11,5 +11,5 @@ export const Route = createFileRoute('/_authenticated/signout/')({
 function SignoutPage() {
   SignoutRouteFeat.useSignOutOnce();
 
-  return <CommonUI.GlobalSpinner message="Signing you out" />;
+  return <CommonUI.GlobalSpinner message="Cerrando sesión" />;
 }
