@@ -4,4 +4,4 @@
  *
  * @category constants
  */
-export default ["apartments", "exampleWorkflowRuns", "memberships", "residentialUnits", "users"] as const;
+export default ["apartments", "memberships", "residentialUnits", "users"] as const;

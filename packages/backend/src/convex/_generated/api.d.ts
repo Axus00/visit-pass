@@ -10,7 +10,6 @@
 
 import type * as apartments from "../apartments.js";
 import type * as developmentSeeder from "../developmentSeeder.js";
-import type * as exampleWorkflows from "../exampleWorkflows.js";
 import type * as http from "../http.js";
 import type * as memberships from "../memberships.js";
 import type * as residentialUnits from "../residentialUnits.js";
@@ -26,7 +25,6 @@ import type {
 declare const fullApi: ApiFromModules<{
   apartments: typeof apartments;
   developmentSeeder: typeof developmentSeeder;
-  exampleWorkflows: typeof exampleWorkflows;
   http: typeof http;
   memberships: typeof memberships;
   residentialUnits: typeof residentialUnits;

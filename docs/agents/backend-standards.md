@@ -49,9 +49,10 @@ Dependencies point inward: `infrastructure → application → domain` and `pres
 The owning domain module defines the complete persisted field schema. Files under `tables/*.ts` are adapters that register the domain schema with Confect and declare its indexes:
 
 ```ts
-export default Table.make(
-    () => ExampleWorkflowsDomain.ExampleWorkflowRunsTableSchema
-).index('by_requestedBy', ['requestedBy']);
+export default Table.make(() => MembershipsDomain.MembershipsTableSchema).index(
+    'by_userId_and_status',
+    ['userId', 'status']
+);
 ```
 
 Build derived DTOs and projections from the owning `<Entities>TableSchema` with `mapFields`, `Struct.pick`, and `Struct.omit`, so every persisted field is defined once.
@@ -72,7 +73,7 @@ This keeps two sensitive load graphs pure:
 
 Convex's V8 runtime rejects dynamic `import()`, so `refs`-dependent code moves into `*.impl.ts`.
 
-Use namespace imports for module and cross-layer APIs. Name a module barrel `<Module>` (`ExampleWorkflows`), a cross-module layer `<Module><Layer>` (`UsersDomain`), and an intra-module layer `<Layer>` (`Domain`). Within the same layer, use plain named imports (`import { identifier } from './file'`).
+Use namespace imports for module and cross-layer APIs. Name a module barrel `<Module>` (`Memberships`), a cross-module layer `<Module><Layer>` (`UsersDomain`), and an intra-module layer `<Layer>` (`Domain`). Within the same layer, use plain named imports (`import { identifier } from './file'`).
 
 Common violations have misleading symptoms:
 
