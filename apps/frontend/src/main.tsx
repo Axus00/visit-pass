@@ -8,9 +8,10 @@ import { ConvexProviderWithAuth, ConvexReactClient } from 'convex/react';
 import { Duration } from 'effect';
 import { createRoot } from 'react-dom/client';
 
-import { Toaster, useIsMobile } from '@repo/ui';
+import { Toaster, tw, useIsMobile } from '@repo/ui';
 
 import * as Authentication from '#modules/authentication';
+import * as Theme from '#modules/theme';
 
 import { App } from './App';
 import { env } from './env';
@@ -27,11 +28,6 @@ const convex = new ConvexReactClient(env.VITE_CONVEX_URI, {
   placement needs a component to read the viewport from. `bottom-right` is
   Sonner's own default, restated here because the ternary has to name both.
 
-  `theme` is pinned to light because the app has no dark mode yet. Left to
-  decide for itself, Sonner reads the OS `prefers-color-scheme` and renders a
-  dark toast over the light app. When dark mode lands, this is where the
-  resolved app theme goes.
-
   The 48px clearance keeps mobile toasts below the page header. Sonner switches
   from `offset` to `mobileOffset` at 600px, while the app treats widths below
   768px as mobile, so both offsets must match. Sonner's unlayered 13px rule
@@ -41,16 +37,17 @@ const MOBILE_TOAST_OFFSET = { top: 48 };
 
 function AppToaster() {
   const isMobile = useIsMobile();
+  const theme = Theme.useApplyTheme();
 
   return (
     <Toaster
       richColors
-      theme="light"
+      theme={theme}
       position={isMobile ? 'top-center' : 'bottom-right'}
       offset={isMobile ? MOBILE_TOAST_OFFSET : undefined}
       mobileOffset={isMobile ? MOBILE_TOAST_OFFSET : undefined}
       toastOptions={{
-        classNames: { toast: isMobile ? 'text-base!' : undefined },
+        classNames: { toast: isMobile ? tw`text-base!` : undefined },
       }}
     />
   );

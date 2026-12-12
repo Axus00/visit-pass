@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type * as React from 'react';
 
 import { Link } from '@tanstack/react-router';
-import { ChevronDown, ChevronRight, LogOut } from 'lucide-react';
+import * as Predicate from 'effect/Predicate';
+import { ChevronDown, ChevronRight, LogOut, UserRound } from 'lucide-react';
 
 import {
   Avatar,
@@ -17,11 +18,15 @@ import {
   cn,
 } from '@repo/ui';
 
+import * as Theme from '#modules/theme';
+
 import type { AuthUser } from './user.models';
 import { getUserDisplayName } from './user.utils';
 
 export function UserAvatarMenu({ user }: { user: AuthUser }) {
-  if (!user) return null;
+  if (Predicate.isNull(user)) return null;
+
+  const hasName = Boolean(user.firstName || user.lastName);
 
   return (
     <DropdownMenu>
@@ -30,7 +35,7 @@ export function UserAvatarMenu({ user }: { user: AuthUser }) {
           <button
             type="button"
             className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            aria-label="Open user menu"
+            aria-label="Abrir menú de usuario"
           />
         }
       >
@@ -40,15 +45,30 @@ export function UserAvatarMenu({ user }: { user: AuthUser }) {
         <div className="px-2 py-2">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">
-              {getUserDisplayName(user.firstName, user.lastName)}
+              {hasName
+                ? getUserDisplayName(user.firstName, user.lastName)
+                : 'Sesión iniciada'}
             </p>
-            {user.email ? (
+            {Predicate.isNotNull(user.email) ? (
               <p className="truncate text-sm text-muted-foreground">
                 {user.email}
               </p>
             ) : null}
           </div>
         </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            render={
+              <Link to="/app/perfil">
+                <UserRound aria-hidden="true" />
+                Mi perfil
+              </Link>
+            }
+          />
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <Theme.ThemeMenuItems />
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <UserSignOutMenuItem />
@@ -82,7 +102,7 @@ export function UserSessionMenu({
           <button
             type="button"
             className="group/menu-button flex h-12 w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden transition-[width,height,padding] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring active:bg-accent active:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground"
-            aria-label="Open session menu"
+            aria-label="Abrir menú de sesión"
           />
         }
       >
@@ -120,7 +140,10 @@ function UserSessionInfo({
   className?: string;
   textClassName?: string;
 }) {
-  const displayName = getUserDisplayName(user.firstName, user.lastName);
+  const hasName = Boolean(user.firstName || user.lastName);
+  const displayName = hasName
+    ? getUserDisplayName(user.firstName, user.lastName)
+    : 'Sesión iniciada';
 
   return (
     <div className={cn('flex min-w-0 items-center gap-2', className)}>
@@ -132,7 +155,7 @@ function UserSessionInfo({
         )}
       >
         <span className="truncate font-medium">{displayName}</span>
-        {user.email ? (
+        {Predicate.isNotNull(user.email) ? (
           <span className="truncate text-xs text-muted-foreground">
             {user.email}
           </span>
@@ -148,7 +171,7 @@ function UserSignOutMenuItem() {
       render={
         <Link className="flex items-center gap-2" to="/signout">
           <LogOut />
-          Log out
+          Cerrar sesión
         </Link>
       }
     />
@@ -168,7 +191,7 @@ function UserAvatar({
     initialFromFullname.toUpperCase() || initialFromEmail.toUpperCase() || '?';
 
   const fullname = parsedFullname.join(' ');
-  const label = fullname ? `${fullname}'s profile photo` : 'User profile photo';
+  const label = fullname ? `Foto de perfil de ${fullname}` : 'Foto de perfil';
 
   return (
     <Avatar aria-label={label} title={fullname || email || undefined}>

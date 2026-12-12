@@ -62,5 +62,5 @@ function RouteComponent() {
     });
   }, [isAuthenticated, isLoading, navigate, stateReturnTo]);
 
-  return <CommonUI.GlobalSpinner message="Finishing sign-in" />;
+  return <CommonUI.GlobalSpinner message="Completando el inicio de sesión" />;
 }
