@@ -24,6 +24,11 @@ export const AppRoute = Route.union({
   AppSettings: Route.make('/app/ajustes'),
   Profile: Route.make('/app/perfil'),
   SandboxDefaultError: Route.make('/sandbox/default-error'),
+  // PROTOTYPE (prototype/editar-autorizacion): throwaway edit prototype.
+  SandboxPrototypeEditarAutorizacion: Route.make(
+    '/sandbox/prototype-editar-autorizacion',
+    { search: { variant: Schema.optional(Schema.String) } }
+  ),
   NotFound: Route.make('/*'),
 });
 export type AppRoute = typeof AppRoute.Type;
@@ -45,6 +50,7 @@ export const PublicRoute = AppRoute.subset([
   'Callback',
   'SignOutCallback',
   'SandboxDefaultError',
+  'SandboxPrototypeEditarAutorizacion',
   'NotFound',
 ]);
 
