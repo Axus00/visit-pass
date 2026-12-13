@@ -24,6 +24,10 @@ export const AppRoute = Route.union({
   AppSettings: Route.make('/app/ajustes'),
   Profile: Route.make('/app/perfil'),
   SandboxDefaultError: Route.make('/sandbox/default-error'),
+  // PROTOTYPE (prototype/turnos-admin): throwaway Turnos prototype.
+  SandboxPrototypeTurnosAdmin: Route.make('/sandbox/prototype-turnos-admin', {
+    search: { variant: Schema.optional(Schema.String) },
+  }),
   NotFound: Route.make('/*'),
 });
 export type AppRoute = typeof AppRoute.Type;
@@ -45,6 +49,7 @@ export const PublicRoute = AppRoute.subset([
   'Callback',
   'SignOutCallback',
   'SandboxDefaultError',
+  'SandboxPrototypeTurnosAdmin',
   'NotFound',
 ]);
 

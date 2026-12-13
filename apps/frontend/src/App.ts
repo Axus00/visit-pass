@@ -38,6 +38,7 @@ import {
 import { ResolvedTheme, Theme } from '#shell/theme/Theme';
 import { UnitAccessScreen } from '#shell/unitAccess/UnitAccessScreen';
 import type { WorkspaceSection } from '#shell/workspace/UnitWorkspace';
+import { TurnosPrototypePage } from '#shell/workspace/prototype-turnos/TurnosPrototypePage';
 
 import { env } from './env.ts';
 import {
@@ -66,7 +67,10 @@ const AppModel = Schema.Struct({
 });
 
 const redirectOf = (route: AppRoute, session: SessionState) => {
-  const isHiddenSandbox = !env.DEV && route._tag === 'SandboxDefaultError';
+  const isHiddenSandbox =
+    !env.DEV &&
+    (route._tag === 'SandboxDefaultError' ||
+      route._tag === 'SandboxPrototypeTurnosAdmin');
   if (isHiddenSandbox)
     return [AppNavigation.Landing.replace().pipe(Command.asNoop)];
 
@@ -157,7 +161,10 @@ export const AppNoDeps = Html.component({
             ProfilePage(h, { key, fallback, props: { organizationId, user } }),
         });
       }
-      const isHiddenSandbox = !env.DEV && route._tag === 'SandboxDefaultError';
+      const isHiddenSandbox =
+        !env.DEV &&
+        (route._tag === 'SandboxDefaultError' ||
+          route._tag === 'SandboxPrototypeTurnosAdmin');
       if (isHiddenSandbox) return spinner(h);
       return PublicRoute.match(route, {
         Landing: () =>
@@ -171,6 +178,11 @@ export const AppNoDeps = Html.component({
           RouteErrorScreen(h, {
             onRetry: AppMessage.ClickedRetryRoute(),
             debugMessage: 'Something went wrong',
+          }),
+        SandboxPrototypeTurnosAdmin: ({ search }) =>
+          TurnosPrototypePage(h, {
+            key: 'prototype-turnos-admin',
+            props: { variant: search.variant ?? 'A', mobile: model.mobile },
           }),
         NotFound: () => NotFoundScreen(h),
       });
